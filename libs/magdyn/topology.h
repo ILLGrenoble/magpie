@@ -7,6 +7,7 @@
  * References:
  *   - (McClarty 2022) https://doi.org/10.1146/annurev-conmatphys-031620-104715
  *   - (Nakamura 2024) https://doi.org/10.1103/PhysRevB.110.075144
+ *   - (Fukui 2005) https://doi.org/10.1143/jpsj.74.1674
  *
  * @note Forked on 5-November-2024 from my privately developed "mathlibs" project (https://github.com/t-weber/mathlibs).
  * @desc For references, see the 'LITERATURE' file.
@@ -126,11 +127,14 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 
 
 /**
- * see equ. 2 in (Nakamura 2024)
+ * band eigenvector inner product
+ * @see equ. 2 in (Nakamura 2024)
+ * @see (Fukui 2005)
  */
 template<class t_vec, class t_cplx = typename t_vec::value_type,
 	class t_real = typename t_cplx::value_type>
-t_cplx berry_dot(const t_vec& v1, const t_vec& v2, bool commutator, t_real eps)
+t_cplx berry_dot(const t_vec& v1, const t_vec& v2, bool commutator = true,
+	t_real eps = std::numeric_limits<t_real>::epsilon())
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
 requires tl2::is_vec<t_vec>
 #endif
@@ -144,6 +148,34 @@ requires tl2::is_vec<t_vec>
 		s /= len;
 
 	return s;
+}
+
+
+
+/**
+ * band eigenvector inner product with grouped magnon bands
+ * @see equ. 2 in (Nakamura 2024)
+ * @see (Fukui 2005)
+ */
+template<class t_size, class t_vec, class t_mat,
+	class t_cplx = typename t_mat::value_type, class t_real = typename t_cplx::value_type>
+t_cplx berry_dot_grouped(const t_mat& vecs1, const t_mat& vecs2, bool commutator = true,
+  t_real eps = std::numeric_limits<t_real>::epsilon(),
+	t_size group_len = 1, t_size group_beg = 0)
+#ifndef SWIG  // TODO: remove this as soon as swig understands concepts
+requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
+#endif
+{
+	t_mat mat1 = tl2::submat(vecs1, 0, group_beg, vecs1.size1(), group_len);
+	t_mat mat2 = tl2::submat(vecs2, 0, group_beg, vecs2.size1(), group_len);
+	t_mat S = tl2::herm(mat1) * mat2;
+
+	t_cplx val = tl2::det<t_mat>(S);
+	t_real len = std::abs(val);
+	if(len > eps)
+		val /= len;
+
+	return val;
 }
 
 
@@ -228,6 +260,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 /**
  * calculates the berry curvatures via the FHS method
  * @see (Nakamura 2024)
+ * @see (Fukui 2005)
  * @see equ. 8 in (McClarty 2022)
  * @see https://en.wikipedia.org/wiki/Berry_connection_and_curvature
  */
@@ -283,14 +316,21 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	// see equs. 3a & 3b in (Nakamura 2024)
 	for(t_size band = 0; band < BANDS; ++band)
 	{
-			t_vec v00 = tl2::col<t_mat, t_vec>(evecs00, band);
+			/*t_vec v00 = tl2::col<t_mat, t_vec>(evecs00, band);
 			t_vec v01 = tl2::col<t_mat, t_vec>(evecs01, band);
 			t_vec v10 = tl2::col<t_mat, t_vec>(evecs10, band);
 			t_vec v11 = tl2::col<t_mat, t_vec>(evecs11, band);
 
 			t_cplx curv = -std::arg(
 				berry_dot(v00, v10, commutator, eps) * berry_dot(v01, v00, commutator, eps) *
-				berry_dot(v11, v01, commutator, eps) * berry_dot(v10, v11, commutator, eps));
+				berry_dot(v11, v01, commutator, eps) * berry_dot(v10, v11, commutator, eps));*/
+
+			t_cplx curv = -std::arg(
+				berry_dot_grouped<t_size, t_vec>(evecs00, evecs10, commutator, eps, 1, band) *
+				berry_dot_grouped<t_size, t_vec>(evecs01, evecs00, commutator, eps, 1, band) *
+				berry_dot_grouped<t_size, t_vec>(evecs11, evecs01, commutator, eps, 1, band) *
+				berry_dot_grouped<t_size, t_vec>(evecs10, evecs11, commutator, eps, 1, band)
+			);
 
 			chern_partial[band] = curv;
 			curvatures.emplace_back(curv / Q_area);
@@ -362,6 +402,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
  * calculates the chern numbers times the number of brillouin zones via the fhs method
  * (or the berry flux in case the region is not a full brillouin zone)
  * @see (Nakamura 2024)
+ * @see (Fukui 2005)
  * @see equ. 9 in (McClarty 2022)
  * @see https://en.wikipedia.org/wiki/Berry_connection_and_curvature
  */
@@ -407,25 +448,35 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		t_cplx chern_num{};
 
 		// see equs. 3a & 3b in (Nakamura 2024)
-		for(t_size i = 0; i < grid_x; ++i)
-		for(t_size j = 0; j < grid_y; ++j)
+		for(t_size i0 = 0; i0 < grid_x; ++i0)
+		for(t_size j0 = 0; j0 < grid_y; ++j0)
 		{
-			if(grid[i*grid_y + j].size2() != num_bands ||
-				grid[i*grid_y + ((j + 1)%grid_y)].size2() != num_bands ||
-				grid[((i + 1)%grid_x)*grid_y + j].size2() != num_bands ||
-				grid[((i + 1)%grid_x)*grid_y + ((j + 1)%grid_y)].size2() != num_bands)
+			const t_size i1 = (i0 + 1) % grid_x;
+			const t_size j1 = (j0 + 1) % grid_y;
+
+			if(grid[i0*grid_y + j0].size2() != num_bands ||
+				 grid[i0*grid_y + j1].size2() != num_bands ||
+				 grid[i1*grid_y + j0].size2() != num_bands ||
+				 grid[i1*grid_y + j1].size2() != num_bands)
 			{
 				continue;
 			}
 
-			t_vec v00 = tl2::col<t_mat, t_vec>(grid[i*grid_y                + j               ], band);
-			t_vec v01 = tl2::col<t_mat, t_vec>(grid[i*grid_y                + ((j + 1)%grid_y)], band);
-			t_vec v10 = tl2::col<t_mat, t_vec>(grid[((i + 1)%grid_x)*grid_y + j               ], band);
-			t_vec v11 = tl2::col<t_mat, t_vec>(grid[((i + 1)%grid_x)*grid_y + ((j + 1)%grid_y)], band);
+			/*t_vec v00 = tl2::col<t_mat, t_vec>(grid[i0*grid_y + j0], band);
+			t_vec v01 = tl2::col<t_mat, t_vec>(grid[i0*grid_y + j1], band);
+			t_vec v10 = tl2::col<t_mat, t_vec>(grid[i1*grid_y + j0], band);
+			t_vec v11 = tl2::col<t_mat, t_vec>(grid[i1*grid_y + j1], band);
 
 			chern_num += -std::arg(
 				berry_dot(v00, v10, commutator, eps) * berry_dot(v01, v00, commutator, eps) *
-				berry_dot(v11, v01, commutator, eps) * berry_dot(v10, v11, commutator, eps));
+				berry_dot(v11, v01, commutator, eps) * berry_dot(v10, v11, commutator, eps));*/
+
+			chern_num += -std::arg(
+				berry_dot_grouped<t_size, t_vec>(grid[i0*grid_y + j0], grid[i1*grid_y + j0], commutator, eps, 1, band) *
+				berry_dot_grouped<t_size, t_vec>(grid[i0*grid_y + j1], grid[i0*grid_y + j0], commutator, eps, 1, band) *
+				berry_dot_grouped<t_size, t_vec>(grid[i1*grid_y + j1], grid[i0*grid_y + j1], commutator, eps, 1, band) *
+				berry_dot_grouped<t_size, t_vec>(grid[i1*grid_y + j0], grid[i1*grid_y + j1], commutator, eps, 1, band)
+			);
 		}
 
 		chern_num /= t_real(2) * tl2::pi<t_real>;

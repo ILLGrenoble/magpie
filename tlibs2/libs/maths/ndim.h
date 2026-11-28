@@ -2116,17 +2116,17 @@ requires is_basic_vec<t_vec>
  * @see (Merziger 2006), p. 185
  */
 template<class t_vec, class t_matvec = t_vec>
-typename t_vec::value_type flat_det(const t_matvec& mat, std::size_t iN)
+typename t_vec::value_type flat_det(const t_matvec& mat, std::size_t N)
 requires is_basic_vec<t_vec>
 {
 	using T = typename t_vec::value_type;
 
 	// special cases
-	if(iN == 0)
+	if(N == 0)
 		return 0;
-	else if(iN == 1)
+	else if(N == 1)
 		return mat[0];
-	else if(iN == 2)
+	else if(N == 2)
 		return mat[0]*mat[3] - mat[1]*mat[2];
 
 	// recursively expand determiant along a row
@@ -2135,12 +2135,12 @@ requires is_basic_vec<t_vec>
 
 	// get row with maximum number of zeros
 	std::size_t iMaxNumZeros = 0;
-	for(std::size_t iCurRow = 0; iCurRow < iN; ++iCurRow)
+	for(std::size_t iCurRow = 0; iCurRow < N; ++iCurRow)
 	{
 		std::size_t iNumZeros = 0;
-		for(std::size_t iCurCol = 0; iCurCol < iN; ++iCurCol)
+		for(std::size_t iCurCol = 0; iCurCol < N; ++iCurCol)
 		{
-			if(equals<T>(mat[iCurRow*iN + iCurCol], T(0)))
+			if(equals<T>(mat[iCurRow*N + iCurCol], T(0)))
 				++iNumZeros;
 		}
 
@@ -2151,16 +2151,16 @@ requires is_basic_vec<t_vec>
 		}
 	}
 
-	for(std::size_t iCol = 0; iCol < iN; ++iCol)
+	for(std::size_t iCol = 0; iCol < N; ++iCol)
 	{
-		const T elem = mat[iRow*iN + iCol];
+		const T elem = mat[iRow*N + iCol];
 		if(equals<T>(elem, 0))
 			continue;
 
 		const T sgn = ((iRow+iCol) % 2) == 0 ? T(1) : T(-1);
 		const t_vec subMat = tl2::flat_submat<t_vec, t_matvec>(
-			mat, iN, iN, iRow, iCol);
-		const T subDet = tl2::flat_det<t_vec>(subMat, iN-1) * sgn;
+			mat, N, N, iRow, iCol);
+		const T subDet = tl2::flat_det<t_vec>(subMat, N - 1) * sgn;
 
 		fullDet += elem * subDet;
 	}
@@ -2412,12 +2412,14 @@ template<class t_mat>
 typename t_mat::value_type det(const t_mat& mat)
 requires is_mat<t_mat>
 {
+	using T = typename t_mat::value_type;
 	const auto mat_size1 = mat.size1();
 	const auto mat_size2 = mat.size2();
 
-	using T = typename t_mat::value_type;
-	if(mat_size1 != mat_size2)
-		return 0;
+	if(mat_size1 != mat_size2 || mat_size1 == 0)
+		return T{};
+	if(mat_size1 == 1)
+		return mat(0, 0);
 
 #ifdef __TLIBS2_USE_LAPACK__
 
@@ -2427,6 +2429,8 @@ requires is_mat<t_mat>
 	{
 		const auto [ok, evals, evecs] =
 			tl2_la::eigenvec<t_mat, t_vec, T>(mat, true, false, false);
+		if(!ok)
+			return T{};
 
 		T detval{1, 0};
 		for(const auto& eval : evals)
@@ -2438,6 +2442,8 @@ requires is_mat<t_mat>
 	{
 		const auto [ok, evalsRe, evalsIm, evecsRe, evecsIm] =
 			tl2_la::eigenvec<t_mat, t_vec, T>(mat, true, false, false);
+		if(!ok)
+			return T{};
 
 		std::complex<T> detval{1, 0};
 		const auto evalsRe_size = evalsRe.size();
@@ -2452,7 +2458,7 @@ requires is_mat<t_mat>
 	const auto& matFlat = matvec_adapter<t_mat>{mat};
 	return tl2::flat_det<std::vector<T>>(matFlat, mat_size1);
 
-#endif
+#endif  // __TLIBS2_USE_LAPACK__
 }
 
 
