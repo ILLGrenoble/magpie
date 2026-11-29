@@ -1347,8 +1347,6 @@ t_vec abs(const t_vec& v)
 requires is_basic_vec<t_vec>
 {
 	using size_t = decltype(t_vec{}.size());
-	using t_scalar = typename t_vec::value_type;
-
 	t_vec vec = create<t_vec>(v.size());
 
 	for(size_t i = 0; i < v.size(); ++i)
@@ -1366,7 +1364,6 @@ t_mat abs(const t_mat& m)
 requires is_basic_mat<t_mat>
 {
 	using size_t = decltype(t_mat{}.size1());
-	using t_scalar = typename t_mat::value_type;
 
 	t_mat mat = create<t_mat>(m.size1(), m.size2());
 

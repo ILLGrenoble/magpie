@@ -168,7 +168,9 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
 {
 	t_mat mat1 = tl2::submat(vecs1, 0, group_beg, vecs1.size1(), group_len);
 	t_mat mat2 = tl2::submat(vecs2, 0, group_beg, vecs2.size1(), group_len);
-	t_mat S = tl2::herm(mat1) * mat2;
+	t_mat S = commutator
+	  ? tl2::herm(mat1) * mult_comm<t_mat>(mat2)
+		: tl2::herm(mat1) * mat2;
 
 	t_cplx val = tl2::det<t_mat>(S);
 	t_real len = std::abs(val);
@@ -290,7 +292,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	curvatures.reserve(BANDS);
 	t_vec chern_partial = tl2::zero<t_vec>(BANDS);
 
-	const t_vec_real& Q00 = Q;
+	//const t_vec_real& Q00 = Q;
 	//t_vec_real Q00 = Q - 0.5*Q_step1 - 0.5*Q_step2;
 	t_vec_real Q01 = Q + Q_step2;
 	t_vec_real Q10 = Q + Q_step1;
