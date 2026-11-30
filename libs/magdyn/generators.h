@@ -92,6 +92,15 @@ void MAGDYN_INST::SymmetriseExchangeTerms(const std::vector<t_mat44_real>& symop
 	// create unit cell site vectors
 	std::vector<t_vec4_real> sites_uc = GetMagneticSitePositionsHom();
 
+	// symops have to be in lab coordinates (thanks to H. Jacobsen for pointing this out)
+	std::vector<t_mat44_real> symops_lab;
+	symops_lab.reserve(symops.size());
+	for(const t_mat44_real& symop : symops)
+	{
+		t_mat44_real symop_lab = to_44mat<t_mat44_real>(m_xtalA) * symop * to_44mat<t_mat44_real>(m_xtalAinv);
+		symops_lab.emplace_back(std::move(symop_lab));
+	}
+
 	for(const ExchangeTerm& term : GetExchangeTerms())
 	{
 		// check if the site indices are valid
@@ -134,7 +143,7 @@ void MAGDYN_INST::SymmetriseExchangeTerms(const std::vector<t_mat44_real>& symop
 		}
 
 		const auto newdmis = tl2::apply_ops_hom<t_vec4_real, t_mat44_real, t_real>(
-			dmi, symops, m_eps,
+			dmi, symops_lab, m_eps,
 			false /*keep in uc*/, true /*ignore occupied*/,
 			false /*return homogeneous*/, true /*pseudovector*/,
 			m_uc_min, m_uc_max);
@@ -163,7 +172,7 @@ void MAGDYN_INST::SymmetriseExchangeTerms(const std::vector<t_mat44_real>& symop
 			}
 		}
 
-		const auto newJgens = tl2::apply_ops_hom<t_mat44_real, t_real>(Jgen, symops);
+		const auto newJgens = tl2::apply_ops_hom<t_mat44_real, t_real>(Jgen, symops_lab);
 
 		// iterate and insert generated couplings
 		for(t_size op_idx = 0; op_idx < std::min(sites1_sc.size(), sites2_sc.size()); ++op_idx)

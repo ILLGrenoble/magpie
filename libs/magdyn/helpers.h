@@ -140,6 +140,29 @@ t_vec to_4vec(const t_vec_other& vec, t_val w = 0.)
 
 
 /**
+ * create a (homogeneous) 4-matrix from a 3-matrix
+ */
+template<class t_mat, class t_mat_other, class t_val = typename t_mat::value_type>
+#ifndef SWIG  // TODO: remove this as soon as swig understands concepts
+requires tl2::is_mat<t_mat> && tl2::is_mat<t_mat_other>
+#endif
+t_mat to_44mat(const t_mat_other& mat, t_val w = 1.)
+{
+	using t_size = decltype(mat.size1());
+
+	t_mat mat44 = tl2::unit<t_mat>(4);
+
+	for(t_size i = 0; i < 3; ++i)
+	for(t_size j = 0; j < 3; ++j)
+		mat44(i, j) =  t_val(mat(i, j));
+	mat44(3, 3) = w;
+
+	return mat44;
+}
+
+
+
+/**
  * multiply a matrix with diag(1, -1)
  */
 template<class t_mat>

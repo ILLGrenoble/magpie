@@ -45,6 +45,7 @@
 #include <cstdlib>
 #include <tuple>
 #include <vector>
+#include <optional>
 #include <initializer_list>
 #include <limits>
 
@@ -1313,7 +1314,7 @@ requires is_basic_vec<t_vec>
 	t_vec vec = create<t_vec>(v.size());
 
 	for(size_t i = 0; i < v.size(); ++i)
-		vec[i] = std::round<t_scalar>(v[i]);
+		vec[i] = std::round(v[i]);
 
 	return vec;
 }
@@ -1333,7 +1334,7 @@ requires is_basic_mat<t_mat>
 
 	for(size_t i = 0; i < m.size1(); ++i)
 		for(size_t j = 0; j < m.size2(); ++j)
-			mat(i, j) = std::round<t_scalar>(m(i, j));
+			mat(i, j) = std::round(m(i, j));
 
 	return mat;
 }
