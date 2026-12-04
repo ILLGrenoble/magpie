@@ -88,7 +88,7 @@ InfoDlg::InfoDlg(QWidget* parent, QSettings *sett)
 	}
 
 	auto labelPaper = new QLabel(
-		"<br>Paper on Magpie: "
+		"Paper on Magpie: "
 		"<a href=\"https://doi.org/10.48550/arXiv.2610.15790\">10.48550/arXiv.2610.15790</a>."
 		"<br>Paper on its Predecessor Software: "
 		"<a href=\"https://doi.org/10.1016/j.softx.2023.101471\">10.1016/j.softx.2023.101471</a>."
