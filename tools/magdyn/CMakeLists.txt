@@ -118,7 +118,7 @@ find_package(Gemmi REQUIRED)
 
 find_package(GFortran)
 find_package(Lapacke REQUIRED)
-include_directories("${Lapacke_INCLUDE_DIRS}")
+include_directories(SYSTEM "${Lapacke_INCLUDE_DIRS}")
 #set(BLA_VENDOR OpenBLAS)
 #find_package(BLAS REQUIRED)
 add_definitions(-DUSE_LAPACK=1)
@@ -126,7 +126,7 @@ add_definitions(-DUSE_LAPACK=1)
 find_package(Qhull REQUIRED)
 if(Qhull_FOUND)
 	add_definitions(-DUSE_QHULL)
-	include_directories("${Qhull_INCLUDE_DIRS}")
+	include_directories(SYSTEM "${Qhull_INCLUDE_DIRS}")
 endif()
 
 if(USE_MINUIT)
@@ -135,7 +135,7 @@ endif()
 
 if(Minuit2_FOUND)
 	message("Using Minuit 2.")
-	include_directories("${Minuit2_INCLUDE_DIRS}")
+	include_directories(SYSTEM "${Minuit2_INCLUDE_DIRS}")
 	add_definitions(-D__TLIBS2_USE_MINUIT__ -D__MAGDYN_USE_MINUIT__)
 else()
 	message("Disabling Minuit support.")
@@ -147,7 +147,9 @@ if(USE_HDF)
 endif()
 if(HDF5_FOUND)
 	message("Using HDF5 version ${HDF5_VERSION}.")
-	include_directories("${HDF5_CXX_INCLUDE_DIRS}")
+	if(NOT "${HDF5_CXX_INCLUDE_DIRS}" STREQUAL "")
+		include_directories(SYSTEM "${HDF5_CXX_INCLUDE_DIRS}")
+	endif()
 	add_definitions(-DUSE_HDF5)
 else()
 	message("Disabling HDF5 file support.")
@@ -162,10 +164,10 @@ endif()
 # -----------------------------------------------------------------------------
 include_directories("${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/../..")
 
-include_directories(
-	SYSTEM "${Boost_INCLUDE_DIRS}" "${Boost_INCLUDE_DIRS}/.." "../.."
+include_directories(SYSTEM
+	"${Boost_INCLUDE_DIRS}" "${Boost_INCLUDE_DIRS}/.."
 	"${PROJECT_SOURCE_DIR}/ext" "${PROJECT_SOURCE_DIR}/../../ext/qcp"
-	gemmi::headers
+#	gemmi::headers
 )
 
 
@@ -174,11 +176,11 @@ if(USE_QT)
 
 	if(QT_VER EQUAL 6)
 		find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets OpenGLWidgets PrintSupport Svg)
-		include_directories("${Qt6Core_INCLUDE_DIRS}/..")
+		include_directories(SYSTEM "${Qt6Core_INCLUDE_DIRS}/..")
 		list(APPEND QtLibraries Qt6::Core Qt6::Gui Qt6::Widgets Qt6::OpenGLWidgets Qt6::PrintSupport Qt6::Svg)
 	elseif(QT_VER EQUAL 5)
 		find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets PrintSupport Svg)
-		include_directories("${Qt5Core_INCLUDE_DIRS}/..")
+		include_directories(SYSTEM "${Qt5Core_INCLUDE_DIRS}/..")
 		list(APPEND QtLibraries Qt5::Core Qt5::Gui Qt5::Widgets Qt5::PrintSupport Qt5::Svg)
 	else()
 		message(FATAL_ERROR "Tried to select a non-supported Qt version ${QT_VER}.")
@@ -188,7 +190,9 @@ if(USE_QT)
 	set(CMAKE_AUTOMOC TRUE)
 
 	find_package(QCP)
-	include_directories("${QCP_INCLUDE_DIRS}")
+	list(REMOVE_ITEM CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES
+		"${QCP_INCLUDE_DIRS}")  # get rid of deprecation warnings
+	include_directories(SYSTEM "${QCP_INCLUDE_DIRS}")
 
 	add_executable(magpie
 		# main program

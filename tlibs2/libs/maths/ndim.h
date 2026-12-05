@@ -285,8 +285,8 @@ requires is_basic_mat<t_mat>
 	if constexpr(is_dyn_mat<t_mat>)
 		mat = t_mat{N1, N2};
 
-	for(size_t i = 0; i < N1; ++i)
-		for(size_t j = 0; j < N2; ++j)
+	for(size_t i = 0; i < size_t(N1); ++i)
+		for(size_t j = 0; j < size_t(N2); ++j)
 			mat(i, j) = 0;
 
 	return mat;
