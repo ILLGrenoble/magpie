@@ -153,10 +153,10 @@ requires tl2::is_vec<t_vec>
 
 
 /**
- * get the degeneracy count of a band
+ * count the degeneracy of a band
  */
 template<class t_S, class t_real = double, class t_size = std::size_t>
-t_size get_degeneracy(const t_S& S, t_size band, t_size num_bands,
+t_size count_degeneracy(const t_S& S, t_size band, t_size num_bands,
 	t_real eps = std::numeric_limits<t_real>::epsilon())
 {
 	t_size num_degen_bands = 1;
@@ -346,10 +346,17 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	for(t_size band = 0; band < BANDS;)
 	{
 			// find degeneracies
-			t_size num_degen_bands = get_degeneracy(S00, band, BANDS, eps);
-			num_degen_bands = std::max(num_degen_bands, get_degeneracy(S01, band, BANDS, eps));
-			num_degen_bands = std::max(num_degen_bands, get_degeneracy(S10, band, BANDS, eps));
-			num_degen_bands = std::max(num_degen_bands, get_degeneracy(S11, band, BANDS, eps));
+			t_size num_degen_bands = count_degeneracy(S00, band, BANDS, eps);
+			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S01, band, BANDS, eps));
+			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S10, band, BANDS, eps));
+			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S11, band, BANDS, eps));
+			if(num_degen_bands > 1)
+			{
+				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S00, band + num_degen_bands - 1, BANDS, eps));
+				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S01, band + num_degen_bands - 1, BANDS, eps));
+				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S10, band + num_degen_bands - 1, BANDS, eps));
+				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S11, band + num_degen_bands - 1, BANDS, eps));
+			}
 
 			/*t_vec v00 = tl2::col<t_mat, t_vec>(evecs00, band);
 			t_vec v01 = tl2::col<t_mat, t_vec>(evecs01, band);
@@ -504,17 +511,25 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		if(m00.size2() != num_bands || m01.size2() != num_bands ||
 			 m10.size2() != num_bands || m11.size2() != num_bands)
 		{
-			continue;
+			// invalid
+			return tl2::zero<t_vec>(num_bands);
 		}
 
 		// calculate chern numbers per magnon band
 		for(t_size band = 0; band < num_bands;)
 		{
 			// find degeneracies
-			t_size num_degen_bands = get_degeneracy(S00, band, num_bands, eps);
-			num_degen_bands = std::max(num_degen_bands, get_degeneracy(S01, band, num_bands, eps));
-			num_degen_bands = std::max(num_degen_bands, get_degeneracy(S10, band, num_bands, eps));
-			num_degen_bands = std::max(num_degen_bands, get_degeneracy(S11, band, num_bands, eps));
+			t_size num_degen_bands = count_degeneracy(S00, band, num_bands, eps);
+			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S01, band, num_bands, eps));
+			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S10, band, num_bands, eps));
+			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S11, band, num_bands, eps));
+			if(num_degen_bands > 1)
+			{
+				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S00, band + num_degen_bands - 1, num_bands, eps));
+				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S01, band + num_degen_bands - 1, num_bands, eps));
+				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S10, band + num_degen_bands - 1, num_bands, eps));
+				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S11, band + num_degen_bands - 1, num_bands, eps));
+			}
 
 			/*t_vec v00 = tl2::col<t_mat, t_vec>(grid[i0*grid_y + j0], band);
 			t_vec v01 = tl2::col<t_mat, t_vec>(grid[i0*grid_y + j1], band);
