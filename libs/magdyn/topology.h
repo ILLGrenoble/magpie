@@ -447,7 +447,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 
 /**
  * calculates the chern numbers times the number of brillouin zones via the fhs method
- * (or the berry flux in case the region is not a full brillouin zone)
+ * (the region has to be a full brillouin zone)
  * @see (Nakamura 2024)
  * @see (Fukui 2005)
  * @see equ. 9 in (McClarty 2022)
@@ -501,6 +501,18 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 			const t_size i1 = (i0 + 1) % grid_x;
 			const t_size j1 = (j0 + 1) % grid_y;
 
+			const t_mat& m00 = grid[i0*grid_y + j0];
+			const t_mat& m01 = grid[i0*grid_y + j1];
+			const t_mat& m10 = grid[i1*grid_y + j0];
+			const t_mat& m11 = grid[i1*grid_y + j1];
+
+			if(m00.size2() != num_bands || m01.size2() != num_bands ||
+				 m10.size2() != num_bands || m11.size2() != num_bands)
+			{
+				// invalid grid point
+				continue;
+			}
+
 			const t_S& S00 = grid_S[i0*grid_y + j0];
 			const t_S& S01 = grid_S[i0*grid_y + j1];
 			const t_S& S10 = grid_S[i1*grid_y + j0];
@@ -538,7 +550,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 			 m10.size2() != num_bands || m11.size2() != num_bands)
 		{
 			// invalid
-			return tl2::zero<t_vec>(num_bands);
+			return t_vec{};
 		}
 
 		// calculate chern numbers per magnon band

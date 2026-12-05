@@ -66,7 +66,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(test_magdyn_fm, t_real, t_types_real)
 	// magnon calculator
 	t_magdyn magdyn{};
 
-	bool ok = magdyn.Load("../../examples/honeycomb.magpie");
+	bool ok = magdyn.Load("../../examples/topological_honeycomb.magpie");
 	//bool ok = magdyn.Load("../../examples/ferromagnetic_chain.magpie");
 	BOOST_TEST(ok);
 	if(!ok)
