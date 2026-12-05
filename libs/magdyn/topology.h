@@ -345,17 +345,17 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	// see equs. 3a & 3b in (Nakamura 2024)
 	for(t_size band = 0; band < BANDS;)
 	{
-			// find degeneracies
+			// find degeneracies (TODO: determine for entire band, not for each grid point separately)
 			t_size num_degen_bands = count_degeneracy(S00, band, BANDS, eps);
 			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S01, band, BANDS, eps));
 			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S10, band, BANDS, eps));
 			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S11, band, BANDS, eps));
 			if(num_degen_bands > 1)
 			{
-				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S00, band + num_degen_bands - 1, BANDS, eps));
-				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S01, band + num_degen_bands - 1, BANDS, eps));
-				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S10, band + num_degen_bands - 1, BANDS, eps));
-				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S11, band + num_degen_bands - 1, BANDS, eps));
+				num_degen_bands = num_degen_bands - 1 + count_degeneracy(S00, band + num_degen_bands - 1, BANDS, eps);
+				num_degen_bands = std::max(num_degen_bands, num_degen_bands - 1 + count_degeneracy(S01, band + num_degen_bands - 1, BANDS, eps));
+				num_degen_bands = std::max(num_degen_bands, num_degen_bands - 1 + count_degeneracy(S10, band + num_degen_bands - 1, BANDS, eps));
+				num_degen_bands = std::max(num_degen_bands, num_degen_bands - 1 + count_degeneracy(S11, band + num_degen_bands - 1, BANDS, eps));
 			}
 
 			/*t_vec v00 = tl2::col<t_mat, t_vec>(evecs00, band);
@@ -491,6 +491,37 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	if(!chern_nums.size())
 		chern_nums = tl2::zero<t_vec>(num_bands);
 
+	// determine maximum band degeneracies
+	std::vector<t_size> degen_bands(num_bands, 0);
+	for(t_size band = 0; band < num_bands;)
+	{
+		for(t_size i0 = 0; i0 < grid_x; ++i0)
+		for(t_size j0 = 0; j0 < grid_y; ++j0)
+		{
+			const t_size i1 = (i0 + 1) % grid_x;
+			const t_size j1 = (j0 + 1) % grid_y;
+
+			const t_S& S00 = grid_S[i0*grid_y + j0];
+			const t_S& S01 = grid_S[i0*grid_y + j1];
+			const t_S& S10 = grid_S[i1*grid_y + j0];
+			const t_S& S11 = grid_S[i1*grid_y + j1];
+
+			degen_bands[band] = std::max(degen_bands[band], count_degeneracy(S00, band, num_bands, eps));
+			degen_bands[band] = std::max(degen_bands[band], count_degeneracy(S01, band, num_bands, eps));
+			degen_bands[band] = std::max(degen_bands[band], count_degeneracy(S10, band, num_bands, eps));
+			degen_bands[band] = std::max(degen_bands[band], count_degeneracy(S11, band, num_bands, eps));
+			if(degen_bands[band] > 1)
+			{
+				degen_bands[band] = std::max(degen_bands[band], degen_bands[band] - 1 + count_degeneracy(S00, band + degen_bands[band] - 1, num_bands, eps));
+				degen_bands[band] = std::max(degen_bands[band], degen_bands[band] - 1 + count_degeneracy(S01, band + degen_bands[band] - 1, num_bands, eps));
+				degen_bands[band] = std::max(degen_bands[band], degen_bands[band] - 1 + count_degeneracy(S10, band + degen_bands[band] - 1, num_bands, eps));
+				degen_bands[band] = std::max(degen_bands[band], degen_bands[band] - 1 + count_degeneracy(S11, band + degen_bands[band] - 1, num_bands, eps));
+			}
+		}
+
+		band += degen_bands[band];
+	}
+
 	// see equs. 3a & 3b in (Nakamura 2024)
 	for(t_size i0 = 0; i0 < grid_x; ++i0)
 	for(t_size j0 = 0; j0 < grid_y; ++j0)
@@ -503,11 +534,6 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		const t_mat& m10 = grid[i1*grid_y + j0];
 		const t_mat& m11 = grid[i1*grid_y + j1];
 
-		const t_S& S00 = grid_S[i0*grid_y + j0];
-		const t_S& S01 = grid_S[i0*grid_y + j1];
-		const t_S& S10 = grid_S[i1*grid_y + j0];
-		const t_S& S11 = grid_S[i1*grid_y + j1];
-
 		if(m00.size2() != num_bands || m01.size2() != num_bands ||
 			 m10.size2() != num_bands || m11.size2() != num_bands)
 		{
@@ -518,18 +544,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		// calculate chern numbers per magnon band
 		for(t_size band = 0; band < num_bands;)
 		{
-			// find degeneracies
-			t_size num_degen_bands = count_degeneracy(S00, band, num_bands, eps);
-			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S01, band, num_bands, eps));
-			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S10, band, num_bands, eps));
-			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S11, band, num_bands, eps));
-			if(num_degen_bands > 1)
-			{
-				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S00, band + num_degen_bands - 1, num_bands, eps));
-				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S01, band + num_degen_bands - 1, num_bands, eps));
-				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S10, band + num_degen_bands - 1, num_bands, eps));
-				num_degen_bands = std::max(num_degen_bands, count_degeneracy(S11, band + num_degen_bands - 1, num_bands, eps));
-			}
+			const t_size num_degen_bands = degen_bands[band];
 
 			/*t_vec v00 = tl2::col<t_mat, t_vec>(grid[i0*grid_y + j0], band);
 			t_vec v01 = tl2::col<t_mat, t_vec>(grid[i0*grid_y + j1], band);
