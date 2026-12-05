@@ -153,6 +153,31 @@ requires tl2::is_vec<t_vec>
 
 
 /**
+ * get the degeneracy count of a band
+ */
+template<class t_S, class t_real = double, class t_size = std::size_t>
+t_size get_degeneracy(const t_S& S, t_size band, t_size num_bands,
+	t_real eps = std::numeric_limits<t_real>::epsilon())
+{
+	t_size num_degen_bands = 1;
+	for(t_size band2 = band + 1; band2 < num_bands; ++band2)
+	{
+		// don't mix magnon creation and annihilation
+		if(std::signbit(S.E_and_S[band].E) != std::signbit(S.E_and_S[band2].E))
+			break;
+		// same band energy?
+		if(!tl2::equals(S.E_and_S[band].E, S.E_and_S[band2].E, eps))
+			break;
+
+		++num_degen_bands;
+	}
+
+	return num_degen_bands;
+};
+
+
+
+/**
  * band eigenvector inner product with grouped magnon bands
  * @see equ. 2 in (Nakamura 2024)
  * @see (Fukui 2005)
@@ -316,22 +341,15 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		return std::make_tuple(curvatures, S, t_vec{});
 	}
 
+
 	// see equs. 3a & 3b in (Nakamura 2024)
 	for(t_size band = 0; band < BANDS;)
 	{
-			// find degeneracy
-			t_size num_degen_bands = 1;
-			for(t_size band2 = band + 1; band2 < BANDS; ++band2)
-			{
-				// don't mix magnon creation and annihilation
-				if(std::signbit(S00.E_and_S[band].E) != std::signbit(S00.E_and_S[band2].E))
-					break;
-				// same band energy?
-				if(!tl2::equals(S00.E_and_S[band].E, S00.E_and_S[band2].E, eps))
-					break;
-
-				++num_degen_bands;
-			}
+			// find degeneracies
+			t_size num_degen_bands = get_degeneracy(S00, band, BANDS, eps);
+			num_degen_bands = std::max(num_degen_bands, get_degeneracy(S01, band, BANDS, eps));
+			num_degen_bands = std::max(num_degen_bands, get_degeneracy(S10, band, BANDS, eps));
+			num_degen_bands = std::max(num_degen_bands, get_degeneracy(S11, band, BANDS, eps));
 
 			/*t_vec v00 = tl2::col<t_mat, t_vec>(evecs00, band);
 			t_vec v01 = tl2::col<t_mat, t_vec>(evecs01, band);
@@ -478,30 +496,25 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		const t_mat& m10 = grid[i1*grid_y + j0];
 		const t_mat& m11 = grid[i1*grid_y + j1];
 
+		const t_S& S00 = grid_S[i0*grid_y + j0];
+		const t_S& S01 = grid_S[i0*grid_y + j1];
+		const t_S& S10 = grid_S[i1*grid_y + j0];
+		const t_S& S11 = grid_S[i1*grid_y + j1];
+
 		if(m00.size2() != num_bands || m01.size2() != num_bands ||
 			 m10.size2() != num_bands || m11.size2() != num_bands)
 		{
 			continue;
 		}
 
-		const t_S& S = grid_S[i0*grid_y + j0];
-
 		// calculate chern numbers per magnon band
 		for(t_size band = 0; band < num_bands;)
 		{
-			// find degeneracy
-			t_size num_degen_bands = 1;
-			for(t_size band2 = band + 1; band2 < num_bands; ++band2)
-			{
-				// don't mix magnon creation and annihilation
-				if(std::signbit(S.E_and_S[band].E) != std::signbit(S.E_and_S[band2].E))
-					break;
-				// same band energy?
-				if(!tl2::equals(S.E_and_S[band].E, S.E_and_S[band2].E, eps))
-					break;
-
-				++num_degen_bands;
-			}
+			// find degeneracies
+			t_size num_degen_bands = get_degeneracy(S00, band, num_bands, eps);
+			num_degen_bands = std::max(num_degen_bands, get_degeneracy(S01, band, num_bands, eps));
+			num_degen_bands = std::max(num_degen_bands, get_degeneracy(S10, band, num_bands, eps));
+			num_degen_bands = std::max(num_degen_bands, get_degeneracy(S11, band, num_bands, eps));
 
 			/*t_vec v00 = tl2::col<t_mat, t_vec>(grid[i0*grid_y + j0], band);
 			t_vec v01 = tl2::col<t_mat, t_vec>(grid[i0*grid_y + j1], band);
