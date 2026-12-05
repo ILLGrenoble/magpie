@@ -161,7 +161,7 @@ template<class t_size, class t_vec, class t_mat,
 	class t_cplx = typename t_mat::value_type, class t_real = typename t_cplx::value_type>
 t_cplx berry_dot_grouped(const t_mat& vecs1, const t_mat& vecs2, bool commutator = true,
   t_real eps = std::numeric_limits<t_real>::epsilon(),
-	t_size group_len = 1, t_size group_beg = 0)
+	t_size group_beg = 0, t_size group_len = 1)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
 requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
 #endif
@@ -303,6 +303,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		: tl2::norm(tl2::cross(Q_step1, Q_step2));
 
 	const t_mat& evecs00 = evecs;
+	const t_S& S00 = S;
 	//const auto [ evecs00, S00 ] = get_evecs(Q00, commutator);
 	const auto [ evecs01, S01 ] = get_evecs(Q01, commutator);
 	const auto [ evecs10, S10 ] = get_evecs(Q10, commutator);
@@ -316,8 +317,22 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	}
 
 	// see equs. 3a & 3b in (Nakamura 2024)
-	for(t_size band = 0; band < BANDS; ++band)
+	for(t_size band = 0; band < BANDS;)
 	{
+			// find degeneracy
+			t_size num_degen_bands = 1;
+			for(t_size band2 = band + 1; band2 < BANDS; ++band2)
+			{
+				// don't mix magnon creation and annihilation
+				if(std::signbit(S00.E_and_S[band].E) != std::signbit(S00.E_and_S[band2].E))
+					break;
+				// same band energy?
+				if(!tl2::equals(S00.E_and_S[band].E, S00.E_and_S[band2].E, eps))
+					break;
+
+				++num_degen_bands;
+			}
+
 			/*t_vec v00 = tl2::col<t_mat, t_vec>(evecs00, band);
 			t_vec v01 = tl2::col<t_mat, t_vec>(evecs01, band);
 			t_vec v10 = tl2::col<t_mat, t_vec>(evecs10, band);
@@ -328,14 +343,19 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 				berry_dot(v11, v01, commutator, eps) * berry_dot(v10, v11, commutator, eps));*/
 
 			t_cplx curv = -std::arg(
-				berry_dot_grouped<t_size, t_vec>(evecs00, evecs10, commutator, eps, 1, band) *
-				berry_dot_grouped<t_size, t_vec>(evecs01, evecs00, commutator, eps, 1, band) *
-				berry_dot_grouped<t_size, t_vec>(evecs11, evecs01, commutator, eps, 1, band) *
-				berry_dot_grouped<t_size, t_vec>(evecs10, evecs11, commutator, eps, 1, band)
+				berry_dot_grouped<t_size, t_vec>(evecs00, evecs10, commutator, eps, band, num_degen_bands) *
+				berry_dot_grouped<t_size, t_vec>(evecs01, evecs00, commutator, eps, band, num_degen_bands) *
+				berry_dot_grouped<t_size, t_vec>(evecs11, evecs01, commutator, eps, band, num_degen_bands) *
+				berry_dot_grouped<t_size, t_vec>(evecs10, evecs11, commutator, eps, band, num_degen_bands)
 			);
 
-			chern_partial[band] = curv;
-			curvatures.emplace_back(curv / Q_area);
+			for(t_size band2 = band; band2 < band + num_degen_bands; ++band2)
+			{
+				chern_partial[band2] = curv /*/ t_real(num_degen_bands)*/;
+				curvatures.push_back(curv / Q_area /*/ t_real(num_degen_bands)*/);
+			}
+
+			band += num_degen_bands;
 	}
 
 	chern_partial /= t_real(2) * tl2::pi<t_real>;
@@ -429,6 +449,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 
 	// create grid
 	std::vector<t_mat> grid(grid_x * grid_y);
+	std::vector<t_S> grid_S(grid_x * grid_y);
 
 	for(t_size i = 0; i < grid_x; ++i)
 	for(t_size j = 0; j < grid_y; ++j)
@@ -437,6 +458,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 
 		auto [ evecs, S ] = get_evecs(Q, commutator);
 		grid[i*grid_y + j] = std::move(evecs);
+		grid_S[i*grid_y + j] = std::move(S);
 	}
 
 	// initialise by resetting chern numbers to zeros
@@ -444,24 +466,41 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	if(!chern_nums.size())
 		chern_nums = tl2::zero<t_vec>(num_bands);
 
-	// calculate chern numbers per magnon band
-	for(t_size band = 0; band < num_bands; ++band)
+	// see equs. 3a & 3b in (Nakamura 2024)
+	for(t_size i0 = 0; i0 < grid_x; ++i0)
+	for(t_size j0 = 0; j0 < grid_y; ++j0)
 	{
-		t_cplx chern_num{};
+		const t_size i1 = (i0 + 1) % grid_x;
+		const t_size j1 = (j0 + 1) % grid_y;
 
-		// see equs. 3a & 3b in (Nakamura 2024)
-		for(t_size i0 = 0; i0 < grid_x; ++i0)
-		for(t_size j0 = 0; j0 < grid_y; ++j0)
+		const t_mat& m00 = grid[i0*grid_y + j0];
+		const t_mat& m01 = grid[i0*grid_y + j1];
+		const t_mat& m10 = grid[i1*grid_y + j0];
+		const t_mat& m11 = grid[i1*grid_y + j1];
+
+		if(m00.size2() != num_bands || m01.size2() != num_bands ||
+			 m10.size2() != num_bands || m11.size2() != num_bands)
 		{
-			const t_size i1 = (i0 + 1) % grid_x;
-			const t_size j1 = (j0 + 1) % grid_y;
+			continue;
+		}
 
-			if(grid[i0*grid_y + j0].size2() != num_bands ||
-				 grid[i0*grid_y + j1].size2() != num_bands ||
-				 grid[i1*grid_y + j0].size2() != num_bands ||
-				 grid[i1*grid_y + j1].size2() != num_bands)
+		const t_S& S = grid_S[i0*grid_y + j0];
+
+		// calculate chern numbers per magnon band
+		for(t_size band = 0; band < num_bands;)
+		{
+			// find degeneracy
+			t_size num_degen_bands = 1;
+			for(t_size band2 = band + 1; band2 < num_bands; ++band2)
 			{
-				continue;
+				// don't mix magnon creation and annihilation
+				if(std::signbit(S.E_and_S[band].E) != std::signbit(S.E_and_S[band2].E))
+					break;
+				// same band energy?
+				if(!tl2::equals(S.E_and_S[band].E, S.E_and_S[band2].E, eps))
+					break;
+
+				++num_degen_bands;
 			}
 
 			/*t_vec v00 = tl2::col<t_mat, t_vec>(grid[i0*grid_y + j0], band);
@@ -469,21 +508,26 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 			t_vec v10 = tl2::col<t_mat, t_vec>(grid[i1*grid_y + j0], band);
 			t_vec v11 = tl2::col<t_mat, t_vec>(grid[i1*grid_y + j1], band);
 
-			chern_num += -std::arg(
+			chern_nums[band] += -std::arg(
 				berry_dot(v00, v10, commutator, eps) * berry_dot(v01, v00, commutator, eps) *
 				berry_dot(v11, v01, commutator, eps) * berry_dot(v10, v11, commutator, eps));*/
 
-			chern_num += -std::arg(
-				berry_dot_grouped<t_size, t_vec>(grid[i0*grid_y + j0], grid[i1*grid_y + j0], commutator, eps, 1, band) *
-				berry_dot_grouped<t_size, t_vec>(grid[i0*grid_y + j1], grid[i0*grid_y + j0], commutator, eps, 1, band) *
-				berry_dot_grouped<t_size, t_vec>(grid[i1*grid_y + j1], grid[i0*grid_y + j1], commutator, eps, 1, band) *
-				berry_dot_grouped<t_size, t_vec>(grid[i1*grid_y + j0], grid[i1*grid_y + j1], commutator, eps, 1, band)
+			t_cplx delta_chern = -std::arg(
+				berry_dot_grouped<t_size, t_vec>(m00, m10, commutator, eps, band, num_degen_bands) *
+				berry_dot_grouped<t_size, t_vec>(m01, m00, commutator, eps, band, num_degen_bands) *
+				berry_dot_grouped<t_size, t_vec>(m11, m01, commutator, eps, band, num_degen_bands) *
+				berry_dot_grouped<t_size, t_vec>(m10, m11, commutator, eps, band, num_degen_bands)
 			);
-		}
 
-		chern_num /= t_real(2) * tl2::pi<t_real>;
-		chern_nums[band] = std::move(chern_num);
+			for(t_size band2 = band; band2 < band + num_degen_bands; ++band2)
+				chern_nums[band2] += delta_chern;
+
+			band += num_degen_bands;
+		}
 	}
+
+	for(t_size band = 0; band < num_bands; ++band)
+		chern_nums[band] /= t_real(2) * tl2::pi<t_real>;
 
 	// should be integers
 	return chern_nums;
