@@ -156,17 +156,18 @@ requires tl2::is_vec<t_vec>
  * count the degeneracy of a band
  */
 template<class t_S, class t_real = double, class t_size = std::size_t>
-t_size count_degeneracy(const t_S& S, t_size band, t_size num_bands,
+t_size count_degeneracy(const t_S& S, t_size band_beg, t_size band_end,
 	t_real eps = std::numeric_limits<t_real>::epsilon())
 {
 	t_size num_degen_bands = 1;
-	for(t_size band2 = band + 1; band2 < num_bands; ++band2)
+
+	for(t_size band = band_beg + 1; band < band_end; ++band)
 	{
 		// don't mix magnon creation and annihilation
-		if(std::signbit(S.E_and_S[band].E) != std::signbit(S.E_and_S[band2].E))
+		if(std::signbit(S.E_and_S[band_beg].E) != std::signbit(S.E_and_S[band].E))
 			break;
 		// same band energy?
-		if(!tl2::equals(S.E_and_S[band].E, S.E_and_S[band2].E, eps))
+		if(!tl2::equals(S.E_and_S[band_beg].E, S.E_and_S[band].E, eps))
 			break;
 
 		++num_degen_bands;
@@ -317,6 +318,9 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	curvatures.reserve(BANDS);
 	t_vec chern_partial = tl2::zero<t_vec>(BANDS);
 
+	if(BANDS == 0)
+		return std::make_tuple(curvatures, S, t_vec{});
+
 	//const t_vec_real& Q00 = Q;
 	//t_vec_real Q00 = Q - 0.5*Q_step1 - 0.5*Q_step2;
 	t_vec_real Q01 = Q + Q_step2;
@@ -341,23 +345,33 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		return std::make_tuple(curvatures, S, t_vec{});
 	}
 
+	// determine maximum band degeneracies
+	// TODO: determine for entire band, not for each grid point separately
+	std::vector<bool> degen_pairs(BANDS, false);
+	for(const t_S* S : { &S00, &S01, &S10, &S11 })
+	{
+		if(S->E_and_S.size() != BANDS)
+			continue;
+
+		for(t_size band = 0; band < BANDS - 1; ++band)
+			degen_pairs[band] = degen_pairs[band] || (count_degeneracy(*S, band, band + 2, eps) > 1);
+	}
+
+	std::vector<t_size> degen_bands(BANDS, 0);
+	for(t_size band = 0; band < BANDS;)
+	{
+		t_size num_degen_bands{};
+		for(num_degen_bands = 1; band + num_degen_bands < BANDS; ++num_degen_bands)
+			if(!degen_pairs[band + num_degen_bands - 1])
+				break;
+
+		degen_bands[band] = num_degen_bands;
+		band += num_degen_bands;
+	}
 
 	// see equs. 3a & 3b in (Nakamura 2024)
 	for(t_size band = 0; band < BANDS;)
 	{
-			// find degeneracies (TODO: determine for entire band, not for each grid point separately)
-			t_size num_degen_bands = count_degeneracy(S00, band, BANDS, eps);
-			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S01, band, BANDS, eps));
-			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S10, band, BANDS, eps));
-			num_degen_bands = std::max(num_degen_bands, count_degeneracy(S11, band, BANDS, eps));
-			if(num_degen_bands > 1)
-			{
-				num_degen_bands = num_degen_bands - 1 + count_degeneracy(S00, band + num_degen_bands - 1, BANDS, eps);
-				num_degen_bands = std::max(num_degen_bands, num_degen_bands - 1 + count_degeneracy(S01, band + num_degen_bands - 1, BANDS, eps));
-				num_degen_bands = std::max(num_degen_bands, num_degen_bands - 1 + count_degeneracy(S10, band + num_degen_bands - 1, BANDS, eps));
-				num_degen_bands = std::max(num_degen_bands, num_degen_bands - 1 + count_degeneracy(S11, band + num_degen_bands - 1, BANDS, eps));
-			}
-
 			/*t_vec v00 = tl2::col<t_mat, t_vec>(evecs00, band);
 			t_vec v01 = tl2::col<t_mat, t_vec>(evecs01, band);
 			t_vec v10 = tl2::col<t_mat, t_vec>(evecs10, band);
@@ -368,19 +382,19 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 				berry_dot(v11, v01, commutator, eps) * berry_dot(v10, v11, commutator, eps));*/
 
 			t_cplx curv = -std::arg(
-				berry_dot_grouped<t_size, t_vec>(evecs00, evecs10, commutator, eps, band, num_degen_bands) *
-				berry_dot_grouped<t_size, t_vec>(evecs01, evecs00, commutator, eps, band, num_degen_bands) *
-				berry_dot_grouped<t_size, t_vec>(evecs11, evecs01, commutator, eps, band, num_degen_bands) *
-				berry_dot_grouped<t_size, t_vec>(evecs10, evecs11, commutator, eps, band, num_degen_bands)
+				berry_dot_grouped<t_size, t_vec>(evecs00, evecs10, commutator, eps, band, degen_bands[band]) *
+				berry_dot_grouped<t_size, t_vec>(evecs01, evecs00, commutator, eps, band, degen_bands[band]) *
+				berry_dot_grouped<t_size, t_vec>(evecs11, evecs01, commutator, eps, band, degen_bands[band]) *
+				berry_dot_grouped<t_size, t_vec>(evecs10, evecs11, commutator, eps, band, degen_bands[band])
 			);
 
-			for(t_size band2 = band; band2 < band + num_degen_bands; ++band2)
+			for(t_size band2 = band; band2 < band + degen_bands[band]; ++band2)
 			{
 				chern_partial[band2] = curv /*/ t_real(num_degen_bands)*/;
 				curvatures.push_back(curv / Q_area /*/ t_real(num_degen_bands)*/);
 			}
 
-			band += num_degen_bands;
+			band += degen_bands[band];
 	}
 
 	chern_partial /= t_real(2) * tl2::pi<t_real>;
@@ -490,48 +504,30 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	const t_size num_bands = grid[0].size2();
 	if(!chern_nums.size())
 		chern_nums = tl2::zero<t_vec>(num_bands);
+	if(num_bands == 0)
+		return chern_nums;
 
 	// determine maximum band degeneracies
+	std::vector<bool> degen_pairs(num_bands, false);
+	for(const t_S& S : grid_S)
+	{
+		if(S.E_and_S.size() != num_bands)
+			continue;
+
+		for(t_size band = 0; band < num_bands - 1; ++band)
+			degen_pairs[band] = degen_pairs[band] || (count_degeneracy(S, band, band + 2, eps) > 1);
+	}
+
 	std::vector<t_size> degen_bands(num_bands, 0);
 	for(t_size band = 0; band < num_bands;)
 	{
-		for(t_size i0 = 0; i0 < grid_x; ++i0)
-		for(t_size j0 = 0; j0 < grid_y; ++j0)
-		{
-			const t_size i1 = (i0 + 1) % grid_x;
-			const t_size j1 = (j0 + 1) % grid_y;
+		t_size num_degen_bands{};
+		for(num_degen_bands = 1; band + num_degen_bands < num_bands; ++num_degen_bands)
+			if(!degen_pairs[band + num_degen_bands - 1])
+				break;
 
-			const t_mat& m00 = grid[i0*grid_y + j0];
-			const t_mat& m01 = grid[i0*grid_y + j1];
-			const t_mat& m10 = grid[i1*grid_y + j0];
-			const t_mat& m11 = grid[i1*grid_y + j1];
-
-			if(m00.size2() != num_bands || m01.size2() != num_bands ||
-				 m10.size2() != num_bands || m11.size2() != num_bands)
-			{
-				// invalid grid point
-				continue;
-			}
-
-			const t_S& S00 = grid_S[i0*grid_y + j0];
-			const t_S& S01 = grid_S[i0*grid_y + j1];
-			const t_S& S10 = grid_S[i1*grid_y + j0];
-			const t_S& S11 = grid_S[i1*grid_y + j1];
-
-			degen_bands[band] = std::max(degen_bands[band], count_degeneracy(S00, band, num_bands, eps));
-			degen_bands[band] = std::max(degen_bands[band], count_degeneracy(S01, band, num_bands, eps));
-			degen_bands[band] = std::max(degen_bands[band], count_degeneracy(S10, band, num_bands, eps));
-			degen_bands[band] = std::max(degen_bands[band], count_degeneracy(S11, band, num_bands, eps));
-			if(degen_bands[band] > 1)
-			{
-				degen_bands[band] = std::max(degen_bands[band], degen_bands[band] - 1 + count_degeneracy(S00, band + degen_bands[band] - 1, num_bands, eps));
-				degen_bands[band] = std::max(degen_bands[band], degen_bands[band] - 1 + count_degeneracy(S01, band + degen_bands[band] - 1, num_bands, eps));
-				degen_bands[band] = std::max(degen_bands[band], degen_bands[band] - 1 + count_degeneracy(S10, band + degen_bands[band] - 1, num_bands, eps));
-				degen_bands[band] = std::max(degen_bands[band], degen_bands[band] - 1 + count_degeneracy(S11, band + degen_bands[band] - 1, num_bands, eps));
-			}
-		}
-
-		band += degen_bands[band];
+		degen_bands[band] = num_degen_bands;
+		band += num_degen_bands;
 	}
 
 	// see equs. 3a & 3b in (Nakamura 2024)
@@ -556,8 +552,6 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		// calculate chern numbers per magnon band
 		for(t_size band = 0; band < num_bands;)
 		{
-			const t_size num_degen_bands = degen_bands[band];
-
 			/*t_vec v00 = tl2::col<t_mat, t_vec>(grid[i0*grid_y + j0], band);
 			t_vec v01 = tl2::col<t_mat, t_vec>(grid[i0*grid_y + j1], band);
 			t_vec v10 = tl2::col<t_mat, t_vec>(grid[i1*grid_y + j0], band);
@@ -568,16 +562,16 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 				berry_dot(v11, v01, commutator, eps) * berry_dot(v10, v11, commutator, eps));*/
 
 			t_cplx delta_chern = -std::arg(
-				berry_dot_grouped<t_size, t_vec>(m00, m10, commutator, eps, band, num_degen_bands) *
-				berry_dot_grouped<t_size, t_vec>(m01, m00, commutator, eps, band, num_degen_bands) *
-				berry_dot_grouped<t_size, t_vec>(m11, m01, commutator, eps, band, num_degen_bands) *
-				berry_dot_grouped<t_size, t_vec>(m10, m11, commutator, eps, band, num_degen_bands)
+				berry_dot_grouped<t_size, t_vec>(m00, m10, commutator, eps, band, degen_bands[band]) *
+				berry_dot_grouped<t_size, t_vec>(m01, m00, commutator, eps, band, degen_bands[band]) *
+				berry_dot_grouped<t_size, t_vec>(m11, m01, commutator, eps, band, degen_bands[band]) *
+				berry_dot_grouped<t_size, t_vec>(m10, m11, commutator, eps, band, degen_bands[band])
 			);
 
-			for(t_size band2 = band; band2 < band + num_degen_bands; ++band2)
+			for(t_size band2 = band; band2 < band + degen_bands[band]; ++band2)
 				chern_nums[band2] += delta_chern;
 
-			band += num_degen_bands;
+			band += degen_bands[band];
 		}
 	}
 

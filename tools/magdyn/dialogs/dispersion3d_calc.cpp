@@ -298,7 +298,7 @@ void Dispersion3DDlg::Calculate()
 			expected_bands, unite_degen, use_weights, use_berry, use_projector, min_S, pointwise]()
 		{
 			// calculate the dispersion at the given Q point
-			const t_vec3_real Q =  get_Q_from_indices<t_vec3_real>(
+			const t_vec3_real Q = get_Q_from_indices<t_vec3_real>(
 				Q_idx_1, Q_idx_2, Q_origin, Q_dir_1, Q_dir_2, m_Q_count_1, m_Q_count_2);
 			auto Es_and_S = dyn.CalcEnergies(Q, !use_weights || use_berry).E_and_S;
 
@@ -308,7 +308,7 @@ void Dispersion3DDlg::Calculate()
 			if(use_berry)
 			{
 				std::tie(curvs, _S, std::ignore) = dyn.CalcBerryCurvatures(
-					Q, Q_dir_1/m_Q_count_1, Q_dir_2/m_Q_count_2);
+					Q, Q_dir_1 / t_real(m_Q_count_1), Q_dir_2 / t_real(m_Q_count_2));
 				S_already_calculated = true;
 			}
 

@@ -494,6 +494,7 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 
 	m_data_bcm.clear();
 	m_data_bcm.resize(Q_count_1*Q_count_2);
+	m_flux_bcm = tl2::zero<t_vec>(expected_bands);
 	m_chern_bcm = tl2::zero<t_vec>(expected_bands);
 
 	auto [Q_origin, Q_dir_1, Q_dir_2] = GetMapQVectors();
@@ -512,24 +513,24 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 			const t_vec3_real Q =  get_map_Q_from_indices<t_vec3_real>(
 			  Q_idx_1, Q_idx_2, Q_origin, Q_dir_1, Q_dir_2, Q_count_1, Q_count_2);
 
-			auto [curvatures, S, chern_partial] = dyn.CalcBerryCurvatures(Q, Q_step_1, Q_step_2);
+			auto [curvatures, S, flux_partial] = dyn.CalcBerryCurvatures(Q, Q_step_1, Q_step_2);
 
-			bool on_border = (Q_idx_1 == Q_count_1 - 1 || Q_idx_2 == Q_count_2 - 1)
+			/*bool on_border = (Q_idx_1 == Q_count_1 - 1 || Q_idx_2 == Q_count_2 - 1)
 				&& (m_num_bz_bcm > 0);
 			if(on_border)
 			{
-				auto [curvatures_border, S_border, chern_partial_border] = dyn.CalcBerryCurvatures(Q,
+				auto [curvatures_border, S_border, flux_partial_border] = dyn.CalcBerryCurvatures(Q,
 					Q_idx_1 == Q_count_1 - 1 ? -Q_step_1*t_real(Q_count_1 - 1) : Q_step_1,
 					Q_idx_2 == Q_count_2 - 1 ? -Q_step_2*t_real(Q_count_2 - 1) : Q_step_2);
 
 				std::lock_guard<std::mutex> _lck{mtx};
-				if(m_chern_bcm.size() == chern_partial_border.size())
-					m_chern_bcm += chern_partial_border;
-			}
+				if(m_flux_bcm.size() == flux_partial_border.size())
+					m_flux_bcm += flux_partial_border;
+			}*/
 
 			std::lock_guard<std::mutex> _lck{mtx};
-			if(!on_border && m_chern_bcm.size() == chern_partial.size())
-				m_chern_bcm += chern_partial;
+			if(/*!on_border &&*/ m_flux_bcm.size() == flux_partial.size())
+				m_flux_bcm += flux_partial;
 			m_data_bcm[Q_idx_2*Q_count_1 + Q_idx_1] = std::move(curvatures);
 		};
 
@@ -573,13 +574,13 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 
 	pool.join();
 
-	/*if(!m_stopRequested_bcm)
+	if(!m_stopRequested_bcm && m_num_bz_bcm)
 	{
 		// calculate chern numbers for the magnon bands
 		m_chern_bcm = dyn.CalcChernNumbers(
 			Q_origin, Q_dir_1, Q_dir_2,  // path
 			Q_count_1, Q_count_2);       // dims
-	}*/
+	}
 
 	stopwatch.stop();
 
@@ -858,7 +859,12 @@ void TopologyDlg::BerryCurvatureMapPlotMouseMove(QMouseEvent* evt)
 		m_Q_cursor_bcm = Q_origin + Q_dir_1*Q1 + Q_dir_2*Q2;
 	}
 
-	std::optional<t_real> chern;
+	std::optional<t_real> flux, chern;
+	if(band < m_flux_bcm.size())
+	{
+		flux = m_flux_bcm[band].real();
+		tl2::set_eps_0(*flux, g_eps);
+	}
 	if(band < m_chern_bcm.size())
 	{
 		chern = m_chern_bcm[band].real();
@@ -873,17 +879,15 @@ void TopologyDlg::BerryCurvatureMapPlotMouseMove(QMouseEvent* evt)
 		.arg(B.real(), 0, 'g', g_prec_gui)
 		.arg(B.imag(), 0, 'g', g_prec_gui);
 
-	if(chern)
-	{
-		// berry flux
-		status += QString(" Berry Flux = %1.").arg(*chern, 0, 'g', g_prec_gui);
+	// berry flux
+	if(flux)
+		status += QString(" Berry Flux = %1.").arg(*flux, 0, 'g', g_prec_gui);
 
-		// chern number if the region spans full brillouin zones
-		if(m_num_bz_bcm)
-		{
-			t_real ch = *chern / t_real(m_num_bz_bcm);
-			status += QString(" Chern = %1.").arg(ch, 0, 'g', g_prec_gui);
-		}
+	// chern number if the region spans full brillouin zones
+	if(chern && m_num_bz_bcm)
+	{
+		t_real ch = *chern / t_real(m_num_bz_bcm);
+		status += QString(" Chern = %1.").arg(ch, 0, 'g', g_prec_gui);
 	}
 
 	m_status->setText(status);
