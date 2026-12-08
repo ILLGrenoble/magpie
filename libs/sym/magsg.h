@@ -339,7 +339,7 @@ bool Spacegroups<t_mat, t_vec>::Load(const std::string& strFile)
 			{
 				// read vector
 				std::istringstream istr(str);
-				for(std::size_t i=0; i<vec.size(); ++i)
+				for(std::size_t i=0; i<(std::size_t)vec.size(); ++i)
 					istr >> vec[i];
 			}
 

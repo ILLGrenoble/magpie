@@ -50,7 +50,7 @@ struct MagFormfactor
 {
 	std::string name{};   // ion name
 	std::string terms{};  // term symbol
-	std::tuple<t_real, t_real, t_real> SLJ;
+	std::tuple<t_real, t_real, t_real> SLJ{};
 
 	// j_0, j_2, j_4, ... coefficients
 	std::vector<std::vector<t_real>> coefficients{};
