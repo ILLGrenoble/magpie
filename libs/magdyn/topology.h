@@ -5,9 +5,15 @@
  * @license GPLv3, see 'LICENSE' file
  *
  * References:
- *   - (McClarty 2022) https://doi.org/10.1146/annurev-conmatphys-031620-104715
- *   - (Nakamura 2024) https://doi.org/10.1103/PhysRevB.110.075144
- *   - (Fukui 2005) https://doi.org/10.1143/jpsj.74.1674
+ *  - (McClarty 2022) P. A. McClarty, Annu. Rev. Condens. Matter Phys. 13, 171–90 (2022)
+ *                    https://doi.org/10.1146/annurev-conmatphys-031620-104715
+ *  - (Nakamura 2024) M. Nakamura and S. Masuda, Phys. Rev. B 110, 075144 (2024)
+ *                    https://doi.org/10.1103/PhysRevB.110.075144
+ *  - (Fukui 2005) T. Fukui, et al., J . Phys. Soc. Jpn. 74, pp. 1674-1677 (2005)
+ *                 https://doi.org/10.1143/jpsj.74.1674
+ *  - (Colpa 1978) J. H. P. Colpa, Physica 93A 327-353 (1978)
+ *                 https://doi.org/10.1016/0378-4371(78)90160-7
+ *  - (Naidu 2011) A. R. Naidu (2011), https://arxiv.org/abs/1105.3571
  *
  * @note Forked on 5-November-2024 from my privately developed "mathlibs" project (https://github.com/t-weber/mathlibs).
  * @desc For references, see the 'LITERATURE' file.
@@ -182,6 +188,7 @@ t_size count_degeneracy(const t_S& S, t_size band_beg, t_size band_end,
  * band eigenvector inner product with grouped magnon bands
  * @see equ. 2 in (Nakamura 2024)
  * @see (Fukui 2005)
+ * @see (Naidu 2011)
  */
 template<class t_size, class t_vec, class t_mat,
 	class t_cplx = typename t_mat::value_type, class t_real = typename t_cplx::value_type>

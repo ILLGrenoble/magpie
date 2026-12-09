@@ -6,16 +6,23 @@
  *
  * References:
  *	- https://en.wikipedia.org/wiki/Landau%E2%80%93Lifshitz%E2%80%93Gilbert_equation
- *	- M. Garst, J. Waizner, and D. Grundler, J. Phys. D: Appl. Phys. 50, 293002 (2017), https://doi.org/10.1088/1361-6463/aa7573
- *	- J. Waizner, PhD thesis (2017), https://kups.ub.uni-koeln.de/7937/
+ *	- (Garst 2017) M. Garst, J. Waizner, and D. Grundler, J. Phys. D: Appl. Phys. 50, 293002 (2017)
+ *                 https://doi.org/10.1088/1361-6463/aa7573
+ *	- J. Waizner, PhD thesis (2017), https://kups.ub.uni-koeln.de/7937
  *	- J. Waizner, diploma thesis, University of Cologne (2013)
  *  - (Toth 2015) S. Toth and B. Lake, J. Phys.: Condens. Matter 27 166002 (2015):
  *                https://doi.org/10.1088/0953-8984/27/16/166002
  *                https://arxiv.org/abs/1402.6069
  *  - (Colpa 1978) J. H. P. Colpa, Physica 93A 327-353 (1978)
+ *                 https://doi.org/10.1016/0378-4371(78)90160-7
  *  - (Naidu 2011) A. R. Naidu (2011), https://arxiv.org/abs/1105.3571
- *  - (Buijnsters 2013) https://arxiv.org/abs/1312.1503
- *  - (Dahlbom 2024) https://arxiv.org/abs/2405.16315
+ *  - (Buijnsters 2013) F. J. Buijnsters, et al., Phys. Rev. B 89, 174433 (2014)
+ *                      https://doi.org/10.1103/PhysRevB.89.174433
+ *                      https://arxiv.org/abs/1312.1503
+ *  - (Dahlbom 2024) D. A. Dahlbom, et al., Phys. Rev. B 110, 104403 (2024)
+ *                   https://doi.org/10.1103/PhysRevB.110.104403
+ *                   https://arxiv.org/abs/2405.16315
+ *  - (Krey 2006) U. Krey (2006), https://arxiv.org/abs/cond-mat/0610122
  *
  * @note Forked on 5-November-2024 from my privately developed "mathlibs" project (https://github.com/t-weber/mathlibs).
  * @desc For references, see the 'LITERATURE' file.
@@ -82,9 +89,9 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec3_real>
 	{
 		const t_size idx1 = sites.first;
 		const t_size idx2 = sites.second;
-
 		const MagneticSite& s_i = mag.GetMagneticSite(idx1);
 		const MagneticSite& s_j = mag.GetMagneticSite(idx2);
+
 		t_cplx JS = tl2::inner_noconj(s_i.trafo_z_calc, J * s_j.trafo_z_calc);
 		JS *= s_j.spin_mag_calc / s_i.spin_mag_calc;
 
@@ -172,7 +179,7 @@ requires tl2::is_mat<t_mat>
 	std::cout << "Nx =\n";
 	tl2::niceprint(std::cout, Nx, 1e-4, 4);*/
 
-	// basis removing longitudinal modes
+	// basis removing longitudinal modes, see (Buijnsters 2013)
 	t_mat basis;
 	auto [evecs_ok, evals, evecs] =
 		tl2_la::eigenvec<t_mat, t_vec, t_cplx, t_real>(-imag * Mx,
