@@ -515,6 +515,8 @@ public:
 	bool Load(const QString& filename, bool calc_dynamics = true);
 	bool Save(const QString& filename);
 
+	bool CalcGroundState();
+
 	bool ImportCIF(const QString& filename);
 	bool ImportStructure(const QString& filename);
 	bool ExportToSunny(const QString& filename);

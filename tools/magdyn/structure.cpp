@@ -739,3 +739,16 @@ void MagDynDlg::PlotFormFactors()
 
 	m_ffact_dlg->PlotFormFactors(m_ffacts);
 }
+
+
+
+bool MagDynDlg::CalcGroundState()
+{
+	if(!m_dyn.CalcGroundState(nullptr, true, nullptr))
+	{
+		ShowError("Could not find ground state.", true);
+		return false;
+	}
+
+	return true;
+}

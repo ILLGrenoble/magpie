@@ -47,7 +47,7 @@ namespace pt = boost::property_tree;
 #ifdef DONT_USE_QT
 
 static int gui_main(int, char**, const std::string&,
-	const std::optional<t_vec3_real>&, const std::optional<t_vec3_real>&, t_size)
+	const std::optional<t_vec3_real>&, const std::optional<t_vec3_real>&, t_size, bool)
 {
 	std::cerr << "Error: The Magpie GUI is not available in this version." << std::endl;
 	return -1;
@@ -81,7 +81,7 @@ static int gui_main_calc(int argc, char** argv)
 #else
 
 extern int gui_main(int argc, char** argv, const std::string& model_file,
-	const std::optional<t_vec3_real>& Qi, const std::optional<t_vec3_real>& Qf, t_size num_Q_pts);
+	const std::optional<t_vec3_real>& Qi, const std::optional<t_vec3_real>& Qf, t_size num_Q_pts, bool ground_state);
 
 extern int gui_main_bz(int argc, char** argv, const std::string& cfg_file);
 extern int gui_main_structfact(int argc, char** argv, const std::string& cfg_file);
@@ -102,8 +102,8 @@ static int cli_main(const std::string& model_file, const std::string& results_fi
 	const std::optional<t_vec3_real>& Qi, const std::optional<t_vec3_real>& Qf,
 	const std::optional<t_vec3_real>& Qf2,
 	t_size num_Q_pts, t_size num_Q_pts2, const std::string& Qlist_file,
-	bool as_py = false, bool as_bin = false, bool calc_weights = true, bool silent = false/*,
-	t_real Emin = 1., t_real Emax = -1*/)
+	bool as_py = false, bool as_bin = false, bool calc_weights = true, bool silent = false,
+	bool ground_state = false/*,t_real Emin = 1., t_real Emax = -1*/)
 {
 	using namespace tl2_ops;
 
@@ -113,6 +113,23 @@ static int cli_main(const std::string& model_file, const std::string& results_fi
 	{
 		COUT_OPT << "Loaded magnetic model from file \"" <<
 			model_file << "\"." << std::endl;
+
+		if(ground_state)
+		{
+			COUT_OPT << "Calculating ground state, E0_before = "
+				<< magdyn.CalcGroundStateEnergy() << " meV." << std::endl;
+
+			if(magdyn.CalcGroundState(nullptr, true, nullptr))
+			{
+				COUT_OPT << "Calculated ground state, E0_after = "
+					<< magdyn.CalcGroundStateEnergy() << " meV.\n" << std::endl;
+			}
+			else
+			{
+				CERR_OPT << "Error: Failed to calculate ground state." << std::endl;
+				//return -1;
+			}
+		}
 	}
 	else
 	{
@@ -375,6 +392,7 @@ int main(int argc, char** argv)
 		bool as_py = false;
 		bool as_bin = false;
 		bool no_weights = false;
+		bool ground_state = false;
 		bool bz_tool = false;
 		bool calc_tool = false;
 		bool structfact_tool = false;
@@ -404,6 +422,7 @@ int main(int argc, char** argv)
 			("silent", args::bool_switch(&silent), "disable console output")
 			("input,i", args::value(&model_file), "input magnetic model file (.magpie)")
 			("output,o", args::value(&results_file), "output results file (in cli mode)")
+			("groundstate", args::bool_switch(&ground_state), "calculate ground state after loading")
 			("qlist", args::value(&Qlist_file), "input file containing Q points")
 			("py", args::bool_switch(&as_py), "create py script")
 			("bin", args::bool_switch(&as_bin), "create binary output")
@@ -590,12 +609,12 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 			ret = cli_main(model_file, results_file, Qi, Qf, Qf2,
 				num_Q_pts, num_Q_pts2, Qlist_file,
-				as_py, as_bin, !no_weights, silent/*,
+				as_py, as_bin, !no_weights, silent, ground_state/*,
 				Emin, Emax*/);
 		}
 		else
 		{
-			ret = gui_main(argc, argv, model_file, Qi, Qf, num_Q_pts);
+			ret = gui_main(argc, argv, model_file, Qi, Qf, num_Q_pts, ground_state);
 		}
 
 		if(show_timing)

@@ -55,7 +55,7 @@
  */
 int gui_main(int argc, char** argv, const std::string& model_file,
 	const std::optional<t_vec3_real>& Qi, const std::optional<t_vec3_real>& Qf,
-	t_size num_Q_pts)
+	t_size num_Q_pts, bool ground_state)
 {
 	SETUP_MAGPIE_APP
 
@@ -68,7 +68,12 @@ int gui_main(int argc, char** argv, const std::string& model_file,
 	{
 		QString qfile = model_file.c_str();
 		if(magdyn->Load(qfile, false))
+		{
 			magdyn->SetCurrentFileAndDir(qfile);
+
+			if(ground_state)
+				magdyn->CalcGroundState();
+		}
 	}
 
 	// override the dispersion branch to plot
