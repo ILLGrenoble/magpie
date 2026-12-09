@@ -8,6 +8,14 @@
  *	- https://en.wikipedia.org/wiki/Landau%E2%80%93Lifshitz%E2%80%93Gilbert_equation
  *	- M. Garst, J. Waizner, and D. Grundler, J. Phys. D: Appl. Phys. 50, 293002 (2017), https://doi.org/10.1088/1361-6463/aa7573
  *	- J. Waizner, PhD thesis (2017), https://kups.ub.uni-koeln.de/7937/
+ *	- J. Waizner, diploma thesis, University of Cologne (2013)
+ *  - (Toth 2015) S. Toth and B. Lake, J. Phys.: Condens. Matter 27 166002 (2015):
+ *                https://doi.org/10.1088/0953-8984/27/16/166002
+ *                https://arxiv.org/abs/1402.6069
+ *  - (Colpa 1978) J. H. P. Colpa, Physica 93A 327-353 (1978)
+ *  - (Naidu 2011) A. R. Naidu (2011), https://arxiv.org/abs/1105.3571
+ *  - (Buijnsters 2013) https://arxiv.org/abs/1312.1503
+ *  - (Dahlbom 2024) https://arxiv.org/abs/2405.16315
  *
  * @note Forked on 5-November-2024 from my privately developed "mathlibs" project (https://github.com/t-weber/mathlibs).
  * @desc For references, see the 'LITERATURE' file.
@@ -253,7 +261,7 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
 		energies.push_back(eval.real());
 	for(t_size idx = 0; idx < evecs.size(); ++idx)
 	{
-		// symplectic norm
+		// symplectic norm, see (Colpa 1978)
 		t_cplx norm = std::sqrt(tl2::inner(evecs[idx], Nx, evecs[idx]));
 		if(tl2::equals_0<t_real>(std::abs(norm), eps))
 			norm = 1;
@@ -289,7 +297,7 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
 			weights.push_back(1.);
 	}
 
-	if(unite_degenerate)
+	if(unite_degenerate)  // see (Naidu 2011)
 	{
 		std::vector<t_real> unique_energies;
 		std::vector<t_vec> unique_states;
