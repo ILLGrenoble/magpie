@@ -65,7 +65,7 @@ template<class t_magdyn,
 	class t_vec3_real = typename t_magdyn::t_vec3_real>
 t_mat calc_fluctuation_matrix(const t_magdyn &mag, const t_vec3_real &Qvec)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
-requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec3_real>
+requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec3_real> && tl2::is_vec<t_vec3_real>
 #endif
 {
 	using t_cplx = typename t_magdyn::t_cplx_;
@@ -211,6 +211,37 @@ requires tl2::is_mat<t_mat>
 
 
 
+template<class t_vec,
+	class t_mat33, class t_vec3,
+	class t_cplx = typename t_vec::value_type,
+	class t_real = typename t_cplx::value_type,
+	class t_size = typename t_vec::size_type>
+std::pair<t_real, t_real> calc_weight_landau(const t_vec& state,
+	t_size num_sites, const t_mat33* proj_neutron = nullptr)
+#ifndef SWIG  // TODO: remove this as soon as swig understands concepts
+requires tl2::is_mat<t_mat33> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec3>
+#endif
+{
+	t_vec3 state_sum = tl2::zero<t_vec3>(3);
+	for(t_size row_beg = 0; row_beg < state.size(); row_beg += 3)
+		state_sum += tl2::convert<t_vec3>(tl2::subvec<t_vec>(state, row_beg, row_beg + 3));
+
+	t_mat33 S = tl2::outer<t_mat33, t_vec3>(state_sum, state_sum);
+	S /= t_real(num_sites);
+
+	// apply orthogonal neutron projector
+	t_mat33 S_proj = S;
+	if(proj_neutron)
+		S_proj = (*proj_neutron) * S /** (*proj_neutron)*/;
+
+	t_real weight = std::abs(tl2::trace<t_mat33>(S).real());
+	t_real weight_proj = std::abs(tl2::trace<t_mat33>(S_proj).real());
+
+	return std::make_pair(weight, weight_proj);
+};
+
+
+
 template<class t_mat, class t_vec,
 	class t_mat33, class t_vec3,
 	class t_cplx = typename t_mat::value_type,
@@ -220,7 +251,7 @@ calc_energies_landau(const t_mat& F, const t_mat& Mx, const t_mat& Nx, const t_m
   bool only_energies = false, bool unite_degenerate = false,
 	const t_mat33* proj_neutron = nullptr, t_real eps = 1e-6)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
-requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
+requires tl2::is_mat<t_mat> && tl2::is_mat<t_mat33> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec3>
 #endif
 {
 	using t_size = typename t_mat::size_type;
@@ -282,19 +313,8 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
 		{
 			// TODO: use the sites' g factors instead
 			t_vec state = std::abs(tl2::g_e<t_real>) * states[state_idx];
-
-			t_vec3 state_sum = tl2::zero<t_vec3>(3);
-			for(t_size row_beg = 0; row_beg < state.size(); row_beg += 3)
-				state_sum += tl2::convert<t_vec3>(tl2::subvec<t_vec>(state, row_beg, row_beg + 3));
-
-			t_mat33 S = tl2::outer<t_mat33, t_vec3>(state_sum, state_sum);
-			S /= t_real(num_sites);
-
-			// apply orthogonal neutron projector
-			if(proj_neutron)
-				S = (*proj_neutron) * S /** (*proj_neutron)*/;
-
-			t_real weight = std::abs(tl2::trace<t_mat33>(S).real());
+			t_real weight = calc_weight_landau<t_vec, t_mat33, t_vec3>(
+				state, num_sites, proj_neutron).second;
 			weights.push_back(weight);
 		}
 	}
@@ -332,7 +352,7 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
 			for(t_size idx = degen_begin; idx < degen_end; ++idx)
 			{
 				E += energies[idx];
-				w += weights[idx];  // TODO: save individual S matrices and recalculate total traces
+				w += weights[idx];
 			}
 			E /= t_real(num_degen);
 			unique_energies.emplace_back(E);
@@ -366,18 +386,28 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
 				t_mat degen_M = tl2::zero<t_mat>(num_degen, num_degen);
 				for(t_size eval_idx = 0; eval_idx < degen_evals.size(); ++eval_idx)
 				{
-					if(tl2::equals_0<t_real>(degen_evals[eval_idx].real(), eps))
+					t_real norm = std::sqrt(std::abs(degen_evals[eval_idx].real()));
+					if(tl2::equals_0<t_real>(norm, eps))
 						continue;
-					degen_M += tl2::outer<t_mat, t_vec>(degen_evecs[eval_idx], degen_evecs[eval_idx])
-						/ std::sqrt(std::abs(degen_evals[eval_idx].real()));
+					degen_M += tl2::outer<t_mat, t_vec>(degen_evecs[eval_idx], degen_evecs[eval_idx]) / norm;
 				}
 
 				t_mat corr_states = degen_states * degen_M;
+				t_real degen_w = 0.;
+				for(t_size col = 0; col < corr_states.size2(); ++col)
+				{
+					// TODO: use the sites' g factors instead
+					t_vec state = std::abs(tl2::g_e<t_real>) * tl2::col<t_mat, t_vec>(corr_states, col);
+					degen_w += calc_weight_landau<t_vec, t_mat33, t_vec3>(
+						state, num_sites, proj_neutron).second;
+				}
+
+				*unique_weights.rbegin() = degen_w;
 				unique_states.emplace_back(tl2::col<t_mat, t_vec>(corr_states, 0));
 			}
 
 			degen_begin = degen_end;
-		}
+		}  // degen_begin iteration
 
 		energies = std::move(unique_energies);
 		weights = std::move(unique_weights);

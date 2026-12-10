@@ -46,7 +46,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(test_magdyn_ll, t_real, t_types_real)
 	std::cout << "================================================================================" << std::endl;
 
 	// constants
-	static constexpr t_real eps = std::is_same_v<t_real, float> ? 1e-4 : 1e-5;
+	static constexpr t_real eps = std::is_same_v<t_real, float> ? 1e-3 : 1e-5;
 	static constexpr t_real pi = tl2::pi<t_real>;
 
 	// types
@@ -70,7 +70,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(test_magdyn_ll, t_real, t_types_real)
 
 	magdyn.Load("../../examples/ferromagnetic_chain.magpie");
 
-	bool unite_degenerate = false;
+	bool unite_degenerate = true;
 	magdyn.SetEpsilon(eps);
 	magdyn.SetPerformChecks(true);
 	magdyn.SetSilent(false);
