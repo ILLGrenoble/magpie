@@ -188,6 +188,7 @@ void MAGDYN_INST::SymmetriseExchangeTerms(const std::vector<t_mat44_real>& symop
 				MAGDYN_CERR_OPT << "Magdyn error: Could not find supercell"
 					<< " for position generated from symop "
 					<< op_idx << "." << std::endl;
+				continue;
 			}
 
 			ExchangeTerm newterm = term;
@@ -317,8 +318,8 @@ void MAGDYN_INST::GeneratePossibleExchangeTerms(
 
 	for(const PossibleCoupling& coupling : couplings)
 	{
-		if(couplings_max && coupling_idx >= *couplings_max)
-			break;
+		//if(couplings_max && coupling_idx >= *couplings_max)
+		//	break;
 
 		// next length group?
 		if(!tl2::equals<t_real>(coupling.length, cur_length, m_eps))
@@ -349,6 +350,10 @@ void MAGDYN_INST::GeneratePossibleExchangeTerms(
 
 	m_exchange_terms = std::move(newterms);
 	RemoveDuplicateExchangeTerms();
+
+	if(couplings_max && m_exchange_terms.size() > *couplings_max)
+		m_exchange_terms.resize(*couplings_max);
+
 	//CalcSymmetryIndices(symops);
 	CalcExchangeTerms();
 }
@@ -576,6 +581,7 @@ void MAGDYN_INST::FixExchangeTerms(t_size x_size, t_size y_size, t_size z_size)
 		// fix external couplings
 		t_vec3_real site2_newsc = site2_sc;
 
+		// TODO: this is only valid for [0, 1] unit cell extents
 		site2_newsc[0] = std::fmod(site2_newsc[0], t_real(x_size));
 		site2_newsc[1] = std::fmod(site2_newsc[1], t_real(y_size));
 		site2_newsc[2] = std::fmod(site2_newsc[2], t_real(z_size));

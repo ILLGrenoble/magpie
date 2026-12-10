@@ -713,7 +713,7 @@ private:
 	bool m_is_incommensurate{ false };
 	bool m_force_incommensurate{ false };
 	bool m_unite_degenerate_energies{ true };
-	bool m_perform_checks{ true };
+	bool m_perform_checks{ false };
 	bool m_silent { false };
 
 	// precisions

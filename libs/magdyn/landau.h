@@ -372,10 +372,8 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
 						/ std::sqrt(std::abs(degen_evals[eval_idx].real()));
 				}
 
-				t_vec corr_state = tl2::zero<t_vec>(degen_M.size2());
-				for(t_size eval_idx = 0; eval_idx < num_degen; ++eval_idx)
-					corr_state += tl2::col<t_mat, t_vec>(degen_M, eval_idx) * degen_states(eval_idx, 0);
-				unique_states.emplace_back(corr_state);
+				t_mat corr_states = degen_states * degen_M;
+				unique_states.emplace_back(tl2::col<t_mat, t_vec>(corr_states, 0));
 			}
 
 			degen_begin = degen_end;

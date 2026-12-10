@@ -106,7 +106,7 @@ bool MAGDYN_INST::CalcCorrelationsFromHamiltonian(MAGDYN_TYPE::SofQE& S) const
 		if(!tl2::is_diag(energy_mat2, m_eps))
 		{
 			MAGDYN_CERR_OPT << "Magdyn error: Energy matrix is not diagonal at Q = "
-				<< S.Q_rlu << ": " << energy_mat
+				<< S.Q_rlu << ": " << energy_mat2
 				<< "." << std::endl;
 		}
 

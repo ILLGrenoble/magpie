@@ -95,7 +95,7 @@ def plot_disp(data):
 		data_l = branch_data[2]
 		data_E = branch_data[3]
 		data_S = branch_data[4]
-		data_E_idx = branch_data[5]
+		#data_E_idx = branch_data[5]
 		data_degen = branch_data[6]
 
 		if only_pos_E:
@@ -104,6 +104,7 @@ def plot_disp(data):
 			data_k = numpy.array([ k for (k, E) in zip(data_k, data_E) if E >= 0. ])
 			data_l = numpy.array([ l for (l, E) in zip(data_l, data_E) if E >= 0. ])
 			data_S = numpy.array([ S for (S, E) in zip(data_S, data_E) if E >= 0. ])
+			data_degen = numpy.array([ degen for (degen, E) in zip(data_degen, data_E) if E >= 0. ])
 			data_E = numpy.array([ E for E in data_E if E >= 0. ])
 
 		if S_filter_min >= 0.:
@@ -112,6 +113,7 @@ def plot_disp(data):
 			data_k = numpy.array([ k for (k, S) in zip(data_k, data_S) if S >= S_filter_min ])
 			data_l = numpy.array([ l for (l, S) in zip(data_l, data_S) if S >= S_filter_min ])
 			data_E = numpy.array([ E for (E, S) in zip(data_E, data_S) if S >= S_filter_min ])
+			data_degen = numpy.array([ degen for (degen, S) in zip(data_degen, data_S) if S >= S_filter_min ])
 			data_S = numpy.array([ S for S in data_S if S >= S_filter_min ])
 
 		# branch start and end point
@@ -320,7 +322,7 @@ bool MAGDYN_INST::SaveDispersion(std::ostream& ostr,
 		}
 
 		// save the miller index and its number of energies in binary file
-		if(!as_py && as_binary && result->E_and_S.size())
+		if(!as_py && as_binary /*&& result->E_and_S.size()*/)
 		{
 			t_E h = static_cast<t_E>(result->Q_rlu[0]);
 			t_E k = static_cast<t_E>(result->Q_rlu[1]);
@@ -553,6 +555,8 @@ bool MAGDYN_INST::SaveMultiDispersion(std::ostream& ostr,
 	ostr.precision(m_prec);
 
 	const t_size N = Qs.size();
+	if(N < 2)
+		return false;
 
 	ostr << "#\n# Created with Magpie.\n";
 	ostr << "# Author: Tobias Weber\n";

@@ -174,6 +174,7 @@ bool MAGDYN_INST::Load(const boost::property_tree::ptree& node)
 			{
 				// try to create a unique name
 				magnetic_site.name += "_" + tl2::var_to_str(unique_name_counter, m_prec);
+				seen_names.insert(magnetic_site.name);
 				++unique_name_counter;
 			}
 			else
@@ -417,8 +418,8 @@ bool MAGDYN_INST::Load(const boost::property_tree::ptree& node)
 	SetCrystalLattice(a, b, c, alpha, beta, gamma);
 
 	// unit cell extents
-	m_uc_min = node.get<t_real>("xtal.unitcell_min", 0.);
-	m_uc_max = node.get<t_real>("xtal.unitcell_max", 1.);
+	m_uc_min = node.get<t_real>("xtal.unitcell_min", -0.5);
+	m_uc_max = node.get<t_real>("xtal.unitcell_max", +0.5);
 
 	// scattering plane
 	t_real ah = node.get<t_real>("xtal.plane_ah", 1.);
