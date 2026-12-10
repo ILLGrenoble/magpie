@@ -87,8 +87,6 @@ void MAGDYN_INST::SymmetriseExchangeTerms(const std::vector<t_mat44_real>& symop
 	ExchangeTerms newterms;
 	newterms.reserve(GetExchangeTermsCount() * symops.size());
 
-	tl2::ExprParser<t_cplx> parser = GetExprParser();
-
 	// create unit cell site vectors
 	std::vector<t_vec4_real> sites_uc = GetMagneticSitePositionsHom();
 
@@ -106,6 +104,15 @@ void MAGDYN_INST::SymmetriseExchangeTerms(const std::vector<t_mat44_real>& symop
 		// check if the site indices are valid
 		if(!CheckMagneticSite(term.site1_calc) || !CheckMagneticSite(term.site2_calc))
 			continue;
+
+		// get parser and register the spin magnitudes as variables
+		tl2::ExprParser<t_cplx> parser = GetExprParser();
+		const MagneticSite& site1 = GetMagneticSite(term.site1_calc);
+		const MagneticSite& site2 = GetMagneticSite(term.site2_calc);
+		parser.register_var("_S1_mag", site1.spin_mag_calc);
+		parser.register_var("_S2_mag", site2.spin_mag_calc);
+		if(term.site1_calc == term.site2_calc)
+			parser.register_var("_S_mag", site1.spin_mag_calc);
 
 		// super cell distance vector
 		t_vec4_real dist_sc = to_4vec<t_vec4_real>(term.dist_calc, 0.);
