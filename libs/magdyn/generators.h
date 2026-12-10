@@ -57,9 +57,8 @@ void MAGDYN_INST::SymmetriseMagneticSites(const std::vector<t_mat44_real>& symop
 		{
 			MagneticSite newsite = site;
 			newsite.pos_calc = to_3vec<t_vec3_real>(positions[idx]);
-			newsite.pos[0] = tl2::var_to_str(newsite.pos_calc[0], m_prec);
-			newsite.pos[1] = tl2::var_to_str(newsite.pos_calc[1], m_prec);
-			newsite.pos[2] = tl2::var_to_str(newsite.pos_calc[2], m_prec);
+			for(int pos_idx = 0; pos_idx < 3; ++pos_idx)
+				newsite.pos[pos_idx] = tl2::var_to_str(newsite.pos_calc[pos_idx], m_prec);
 			newsite.name += "_sym" + tl2::var_to_str(idx + 1, m_prec);
 
 			newsites.emplace_back(std::move(newsite));
@@ -185,9 +184,9 @@ void MAGDYN_INST::SymmetriseExchangeTerms(const std::vector<t_mat44_real>& symop
 		for(t_size op_idx = 0; op_idx < std::min(sites1_sc.size(), sites2_sc.size()); ++op_idx)
 		{
 			// get position of the site in the supercell
-			const auto [sc1_ok, site1_sc_idx, sc1] = tl2::get_supercell(
+			const auto [ sc1_ok, site1_sc_idx, sc1 ] = tl2::get_supercell(
 				sites1_sc[op_idx], sites_uc, 3, m_uc_min, m_uc_max, m_eps);
-			const auto [sc2_ok, site2_sc_idx, sc2] = tl2::get_supercell(
+			const auto [ sc2_ok, site2_sc_idx, sc2 ] = tl2::get_supercell(
 				sites2_sc[op_idx], sites_uc, 3, m_uc_min, m_uc_max, m_eps);
 
 			if(!sc1_ok || !sc2_ok)
@@ -204,9 +203,8 @@ void MAGDYN_INST::SymmetriseExchangeTerms(const std::vector<t_mat44_real>& symop
 			newterm.site1 = GetMagneticSite(newterm.site1_calc).name;
 			newterm.site2 = GetMagneticSite(newterm.site2_calc).name;
 			newterm.dist_calc = to_3vec<t_vec3_real>(sc2 - sc1);
-			newterm.dist[0] = tl2::var_to_str(newterm.dist_calc[0], m_prec);
-			newterm.dist[1] = tl2::var_to_str(newterm.dist_calc[1], m_prec);
-			newterm.dist[2] = tl2::var_to_str(newterm.dist_calc[2], m_prec);
+			for(int pos_idx = 0; pos_idx < 3; ++pos_idx)
+				newterm.dist[pos_idx] = tl2::var_to_str(newterm.dist_calc[pos_idx], m_prec);
 
 			for(std::uint8_t idx1 = 0; idx1 < 3; ++idx1)
 			{
@@ -342,9 +340,8 @@ void MAGDYN_INST::GeneratePossibleExchangeTerms(
 		newterm.site1 = GetMagneticSite(newterm.site1_calc).name;
 		newterm.site2 = GetMagneticSite(newterm.site2_calc).name;
 		newterm.dist_calc = coupling.sc_vec;
-		newterm.dist[0] = tl2::var_to_str(newterm.dist_calc[0], m_prec);
-		newterm.dist[1] = tl2::var_to_str(newterm.dist_calc[1], m_prec);
-		newterm.dist[2] = tl2::var_to_str(newterm.dist_calc[2], m_prec);
+		for(int pos_idx = 0; pos_idx < 3; ++pos_idx)
+			newterm.dist[pos_idx] = tl2::var_to_str(newterm.dist_calc[pos_idx], m_prec);
 		newterm.length_calc = coupling.length;
 		newterm.J = "0";
 		newterm.name += "coupling_dist" + tl2::var_to_str(length_idx + 1, m_prec)
@@ -506,17 +503,15 @@ void MAGDYN_INST::ExtendStructure(t_size x_size, t_size y_size, t_size z_size,
 			newsite.name += ext_id;
 			newsite.pos_calc += tl2::create<t_vec3_real>({
 				t_real(x_idx), t_real(y_idx), t_real(z_idx) });
-			newsite.pos[0] = tl2::var_to_str(newsite.pos_calc[0], m_prec);
-			newsite.pos[1] = tl2::var_to_str(newsite.pos_calc[1], m_prec);
-			newsite.pos[2] = tl2::var_to_str(newsite.pos_calc[2], m_prec);
+			for(int pos_idx = 0; pos_idx < 3; ++pos_idx)
+				newsite.pos[pos_idx] = tl2::var_to_str(newsite.pos_calc[pos_idx], m_prec);
 
 			if(flip_spin && (x_idx + y_idx + z_idx) % 2 != 0)
 			{
 				// flip spin
 				newsite.spin_dir_calc = -newsite.spin_dir_calc;
-				newsite.spin_dir[0] = tl2::var_to_str(newsite.spin_dir_calc[0], m_prec);
-				newsite.spin_dir[1] = tl2::var_to_str(newsite.spin_dir_calc[1], m_prec);
-				newsite.spin_dir[2] = tl2::var_to_str(newsite.spin_dir_calc[2], m_prec);
+				for(int pos_idx = 0; pos_idx < 3; ++pos_idx)
+					newsite.spin_dir[pos_idx] = tl2::var_to_str(newsite.spin_dir_calc[pos_idx], m_prec);
 			}
 
 			AddMagneticSite(std::move(newsite));
@@ -553,6 +548,14 @@ void MAGDYN_INST::ExtendStructure(t_size x_size, t_size y_size, t_size z_size,
 MAGDYN_TEMPL
 void MAGDYN_INST::FixExchangeTerms(t_size x_size, t_size y_size, t_size z_size)
 {
+	t_mat33_real M_scale = tl2::diag<t_mat33_real>({
+		t_real(1)/t_real(x_size), t_real(1)/t_real(y_size), t_real(1)/t_real(z_size) });
+
+	std::vector<t_vec3_real> sites_sc_scaled;
+	sites_sc_scaled.reserve(GetMagneticSitesCount());
+	for(const MagneticSite& site : GetMagneticSites())
+		sites_sc_scaled.emplace_back(M_scale * site.pos_calc);
+
 	for(ExchangeTerm& term : GetExchangeTerms())
 	{
 		// coupling within uc?
@@ -564,56 +567,20 @@ void MAGDYN_INST::FixExchangeTerms(t_size x_size, t_size y_size, t_size z_size)
 		if(!site2_uc)
 			continue;
 
-		// get site 2 sc vector
+		// find site 2 in the supercell
 		t_vec3_real site2_sc = site2_uc->pos_calc + term.dist_calc;
-
-		// fix couplings that are now internal:
-		// see if site 2's sc vector is now also available in the uc
-		bool fixed_coupling = false;
-		for(const MagneticSite& site : GetMagneticSites())
-		{
-			if(tl2::equals<t_vec3_real>(site.pos_calc, site2_sc, m_eps))
-			{
-				// found the identical site
-				term.site2 = site.name;
-				term.dist[0] = term.dist[1] = term.dist[2] = "0";
-				term.dist_calc = tl2::zero<t_vec3_real>(3);
-				fixed_coupling = true;
-				break;
-			}
-		}
-		if(fixed_coupling)
+		auto [ sc2_ok, site2_sc_idx, _sc2 ] = tl2::get_supercell(
+			M_scale * site2_sc, sites_sc_scaled, 3, m_uc_min, m_uc_max, m_eps);
+		if(!sc2_ok)
 			continue;
 
-		// fix external couplings
-		t_vec3_real site2_newsc = site2_sc;
-
-		// TODO: this is only valid for [0, 1] unit cell extents
-		site2_newsc[0] = std::fmod(site2_newsc[0], t_real(x_size));
-		site2_newsc[1] = std::fmod(site2_newsc[1], t_real(y_size));
-		site2_newsc[2] = std::fmod(site2_newsc[2], t_real(z_size));
-
-		if(site2_newsc[0] < t_real(0))
-			site2_newsc[0] += t_real(x_size);
-		if(site2_newsc[1] < t_real(0))
-			site2_newsc[1] += t_real(y_size);
-		if(site2_newsc[2] < t_real(0))
-			site2_newsc[2] += t_real(z_size);
-
-		for(const MagneticSite& site : GetMagneticSites())
-		{
-			if(tl2::equals<t_vec3_real>(site.pos_calc, site2_newsc, m_eps))
-			{
-				// found the identical site
-				term.site2 = site.name;
-				term.dist_calc = site2_sc - site2_newsc;
-				term.dist[0] = tl2::var_to_str(term.dist_calc[0], m_prec);
-				term.dist[1] = tl2::var_to_str(term.dist_calc[1], m_prec);
-				term.dist[2] = tl2::var_to_str(term.dist_calc[2], m_prec);
-				break;
-			}
-		}
-	}
+		// found the identical site
+		const MagneticSite& site2_found = GetMagneticSite(site2_sc_idx);
+		term.site2 = site2_found.name;
+		term.dist_calc = site2_sc - site2_found.pos_calc;
+		for(int pos_idx = 0; pos_idx < 3; ++pos_idx)
+			term.dist[pos_idx] = tl2::var_to_str(term.dist_calc[pos_idx], m_prec);
+	}  // term iteration
 }
 
 
@@ -743,9 +710,9 @@ bool MAGDYN_INST::IsSymmetryEquivalent(
 	for(t_size op_idx = 0; op_idx < std::min(sites1_sc.size(), sites2_sc.size()); ++op_idx)
 	{
 		// get position of the site in the supercell
-		const auto [sc1_ok, site1_sc_idx, sc1] = tl2::get_supercell(
+		const auto [ sc1_ok, site1_sc_idx, sc1 ] = tl2::get_supercell(
 			sites1_sc[op_idx], sites_uc, 3, m_uc_min, m_uc_max, m_eps);
-		const auto [sc2_ok, site2_sc_idx, sc2] = tl2::get_supercell(
+		const auto [ sc2_ok, site2_sc_idx, sc2 ] = tl2::get_supercell(
 			sites2_sc[op_idx], sites_uc, 3, m_uc_min, m_uc_max, m_eps);
 
 		if(!sc1_ok || !sc2_ok)

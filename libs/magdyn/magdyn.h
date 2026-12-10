@@ -372,7 +372,7 @@ public:
 
 	// extend the magnetic structure
 	void ExtendStructure(t_size x_size, t_size y_size, t_size z_size,
-		bool remove_duplicates = true, bool flip_spin = true);
+		bool remove_duplicates = true, bool flip_spin = false);
 
 	// modify exchange term whose sites point to sc positions that are also available in the uc
 	void FixExchangeTerms(t_size x_size = 1, t_size y_size = 1, t_size z_size = 1);
