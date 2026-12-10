@@ -46,92 +46,11 @@
 
 
 
-// --------------------------------------------------------------------
-// topological calculations
-// --------------------------------------------------------------------
-
 namespace magdyn {
 
-/**
- * calculates the berry connections (only valid along axis-aligned directions)
- * @see equ. 7 in (McClarty 2022)
- * @see https://en.wikipedia.org/wiki/Berry_connection_and_curvature
- */
-template<class t_vec, class t_vec_real, class t_mat, class t_S,
-	typename t_cplx = typename t_vec::value_type,
-	typename t_real = typename t_cplx::value_type,
-	typename t_size = std::size_t>
-std::tuple<std::vector<t_vec>, t_S> berry_connections(
-	const std::function<std::tuple<t_mat, t_S>(const t_vec_real& Q, bool)>& get_evecs,
-	const t_vec_real& Q, t_real delta = std::sqrt(std::numeric_limits<t_real>::epsilon()),
-	bool commutator = true, const t_mat* evecs_ref = nullptr)
-#ifndef SWIG  // TODO: remove this as soon as swig understands concepts
-requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
-#endif
-{
-	constexpr const t_cplx imag{0, 1};
-
-	// get the eigenvector phases to the same as the reference eigenvectors' phases
-	// see (McClarty 2022)
-	auto align_phases = [evecs_ref, &imag](t_mat& evecs)
-	{
-		if(!evecs_ref)
-			return;
-		if(evecs_ref->size2() != evecs.size2())
-			return;
-
-		// iterate bands
-		for(t_size col = 0; col < evecs.size2(); ++col)
-		{
-			t_vec evec_ref = tl2::col<t_mat, t_vec>(*evecs_ref, col);
-			t_vec evec = tl2::col<t_mat, t_vec>(evecs, col);
-
-			t_cplx ph = std::exp(-imag * std::arg(tl2::inner(evec_ref, evec)));
-
-			for(t_size row = 0; row < evecs.size1(); ++row)
-				evecs(row, col) *= ph;
-		}
-	};
-
-	auto [ evecs, S ] = get_evecs(Q, commutator);
-	align_phases(evecs);
-
-	const t_size BANDS = evecs.size2();
-	const t_size DIM = Q.size();
-
-	std::vector<t_vec> connections{};
-	connections.reserve(BANDS);
-
-	for(t_size band = 0; band < BANDS; ++band)
-		connections.emplace_back(tl2::create<t_vec>(DIM));
-
-	for(t_size dim = 0; dim < DIM; ++dim)
-	{
-		t_vec_real Q1 = Q;
-		Q1[dim] += delta;
-
-		t_mat evecs_Q1 = std::get<0>(get_evecs(Q1, commutator));
-		align_phases(evecs_Q1);
-
-		// differentiate eigenvector matrix
-		t_mat evecs_diff = -(evecs - evecs_Q1) / delta;
-
-		t_mat evecs_H = tl2::herm(evecs);
-		t_mat C;
-		if(commutator)
-			C = mult_comm<t_mat>(evecs_H) * mult_comm<t_mat>(evecs_diff);
-		else
-			C = evecs_H * evecs_diff;
-
-		for(t_size band = 0; band < BANDS; ++band)
-			connections[band][dim] = C(band, band) * imag;
-	}
-
-	return std::make_tuple(connections, S);
-}
-
-
-
+// --------------------------------------------------------------------
+// helper functions
+// --------------------------------------------------------------------
 /**
  * band eigenvector inner product
  * @see equ. 2 in (Nakamura 2024)
@@ -216,12 +135,158 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
 
 
 /**
+ * get a function returning the matrix of eigenstates at specific Q
+ */
+template<class t_mat, class t_vec, class t_vec_real, class t_magdyn, class t_perm>
+std::function<std::tuple<t_mat, typename t_magdyn::SofQE>(const t_vec_real& Q, bool)>
+get_evecmat_func(const t_magdyn *magdyn, const t_perm *perm = nullptr, bool use_site_phases = false)
+{
+	using t_cplx = typename t_magdyn::t_cplx_;
+	using t_real = typename t_magdyn::t_real_;
+	using MagneticSite = typename t_magdyn::MagneticSite;
+
+	constexpr const t_cplx imag(0., 1.);
+	constexpr const t_real twopi = t_real(2) * tl2::pi<t_real>;
+
+	return [magdyn, perm, imag, twopi, use_site_phases](const t_vec_real& Q, bool commutator)
+		-> std::tuple<t_mat, typename t_magdyn::SofQE>
+	{
+		typename t_magdyn::SofQE S = magdyn->CalcEnergies(Q, false);
+
+		const t_mat& evec_mat = commutator ? S.evec_mat_comm : S.evec_mat;
+		//t_mat M = evec_mat;  // incommensurate parts not considered in evec_mat
+
+		t_mat M = tl2::create<t_mat>(evec_mat.size1(), S.E_and_S.size());
+		for(std::size_t E_idx = 0; E_idx < S.E_and_S.size(); ++E_idx)
+		{
+			const auto& E_and_S = S.E_and_S[E_idx];
+			set_col<t_mat, t_vec>(M, commutator ? E_and_S.state_comm : E_and_S.state, E_idx);
+		}
+
+		if(use_site_phases)
+		{
+			const std::size_t N = magdyn->GetMagneticSitesCount();
+			const t_real phase_sign = magdyn->GetPhaseSign();
+
+			for(std::size_t site_idx = 0; site_idx < N; ++site_idx)
+			{
+				const MagneticSite& s = magdyn->GetMagneticSite(site_idx);
+				t_cplx site_phase = std::exp(-phase_sign * imag * twopi *
+					tl2::inner<t_vec_real>(s.pos_calc, S.Q_central_rlu));
+
+				for(std::size_t col_idx = 0; col_idx < M.size2(); ++col_idx)
+				{
+					M(    site_idx, col_idx) *= site_phase;
+					M(N + site_idx, col_idx) *= site_phase;
+				}
+			}
+		}
+
+		if(perm)
+		{
+			M = tl2::reorder_cols<t_mat, t_vec>(M, *perm);
+			S.E_and_S = tl2::reorder(S.E_and_S, *perm);
+		}
+
+		return std::make_tuple(M, S);
+	};
+}
+// --------------------------------------------------------------------
+
+
+
+// --------------------------------------------------------------------
+// direct, axis-aligned methods, see: (McClarty 2022)
+// WARNING: numerically unstable and only valid along axis-aligned directions
+// --------------------------------------------------------------------
+/**
+ * calculates the berry connections (only valid along axis-aligned directions)
+ * @see equ. 7 in (McClarty 2022)
+ * @see https://en.wikipedia.org/wiki/Berry_connection_and_curvature
+ */
+template<class t_vec, class t_vec_real, class t_mat, class t_S,
+	typename t_cplx = typename t_vec::value_type,
+	typename t_real = typename t_cplx::value_type,
+	typename t_size = std::size_t>
+std::tuple<std::vector<t_vec>, t_S> berry_connections(
+	const std::function<std::tuple<t_mat, t_S>(const t_vec_real& Q, bool)>& get_evecs,
+	const t_vec_real& Q, t_real delta = std::sqrt(std::numeric_limits<t_real>::epsilon()),
+	bool commutator = true, const t_mat* evecs_ref = nullptr)
+#ifndef SWIG  // TODO: remove this as soon as swig understands concepts
+requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
+#endif
+{
+	constexpr const t_cplx imag{0, 1};
+
+	// get the eigenvector phases to the same as the reference eigenvectors' phases
+	// see (McClarty 2022)
+	auto align_phases = [evecs_ref, &imag](t_mat& evecs)
+	{
+		if(!evecs_ref)
+			return;
+		if(evecs_ref->size2() != evecs.size2())
+			return;
+
+		// iterate bands
+		for(t_size col = 0; col < evecs.size2(); ++col)
+		{
+			t_vec evec_ref = tl2::col<t_mat, t_vec>(*evecs_ref, col);
+			t_vec evec = tl2::col<t_mat, t_vec>(evecs, col);
+
+			t_cplx ph = std::exp(-imag * std::arg(tl2::inner(evec_ref, evec)));
+
+			for(t_size row = 0; row < evecs.size1(); ++row)
+				evecs(row, col) *= ph;
+		}
+	};
+
+	auto [ evecs, S ] = get_evecs(Q, commutator);
+	align_phases(evecs);
+
+	const t_size BANDS = evecs.size2();
+	const t_size DIM = Q.size();
+
+	std::vector<t_vec> connections{};
+	connections.reserve(BANDS);
+
+	for(t_size band = 0; band < BANDS; ++band)
+		connections.emplace_back(tl2::create<t_vec>(DIM));
+
+	for(t_size dim = 0; dim < DIM; ++dim)
+	{
+		t_vec_real Q1 = Q;
+		Q1[dim] += delta;
+
+		t_mat evecs_Q1 = std::get<0>(get_evecs(Q1, commutator));
+		align_phases(evecs_Q1);
+
+		// differentiate eigenvector matrix
+		t_mat evecs_diff = -(evecs - evecs_Q1) / delta;
+
+		t_mat evecs_H = tl2::herm(evecs);
+		t_mat C;
+		if(commutator)
+			C = mult_comm<t_mat>(evecs_H) * mult_comm<t_mat>(evecs_diff);
+		else
+			C = evecs_H * evecs_diff;
+
+		for(t_size band = 0; band < BANDS; ++band)
+			connections[band][dim] = C(band, band) * imag;
+	}
+
+	return std::make_tuple(connections, S);
+}
+
+
+
+/**
  * calculates the berry curvatures directly
  * (numerically not very stable and only valid along axis-aligned directions)
  * @see equ. 8 in (McClarty 2022)
  * @see https://en.wikipedia.org/wiki/Berry_connection_and_curvature
  */
-template<class t_vec, class t_vec_real, class t_mat, class t_S,
+template<class t_vec, class t_vec_real,
+	class t_mat, class t_mat33_real, class t_S,
 	typename t_cplx = typename t_vec::value_type,
 	typename t_real = typename t_cplx::value_type,
 	typename t_size = std::size_t>
@@ -232,7 +297,7 @@ std::tuple<std::vector<t_cplx>, t_S, t_vec> berry_curvatures(
 	t_real delta_diff = 1e-6, t_real delta_int = 1e-2,
 	t_real eps = std::numeric_limits<t_real>::epsilon(),
 	t_size dim1 = 0, t_size dim2 = 1,
-	bool commutator = true)
+	bool commutator = true, const t_mat33_real *xtalB = nullptr)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
 requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 #endif
@@ -245,9 +310,8 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 
 	std::vector<t_cplx> curvatures{};
 	curvatures.reserve(BANDS);
-	t_vec chern_partial = tl2::zero<t_vec>(BANDS);
+	t_vec berry_flux = tl2::zero<t_vec>(BANDS);
 
-	// TODO: include xtalB for the metric
 	t_vec_real _Q_step1 = Q_step1;
 	t_real lenQstep1 = tl2::norm<t_vec_real>(Q_step1);
 	if(lenQstep1 > eps)
@@ -263,6 +327,10 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		_Q_step2 /= lenQstep2;
 		_Q_step2 *= delta_diff;
 	}
+
+	t_real Q_area = xtalB
+		? tl2::norm(tl2::cross(*xtalB * Q_step1, *xtalB * Q_step2))
+		: tl2::norm(tl2::cross(Q_step1, Q_step2));
 
 	std::vector<t_vec> connections =
 		std::get<0>(berry_connections<t_vec, t_vec_real, t_mat, t_S, t_cplx, t_real, t_size>(
@@ -280,18 +348,79 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		t_cplx curv1 = (connections_h[band][dim2] - connections[band][dim2]) / delta_diff;
 		// differentiate connection's x component with respect to k
 		t_cplx curv2 = (connections_k[band][dim1] - connections[band][dim1]) / delta_diff;
-		t_cplx curv = curv1 - curv2;
+		t_cplx curv = (curv1 - curv2);
 
-		chern_partial[band] = curv * delta_int * delta_int;
-		curvatures.emplace_back(std::move(curv));
+		berry_flux[band] = curv * delta_int * delta_int;
+		curvatures.emplace_back(berry_flux[band] / Q_area);
 	}
 
-	chern_partial /= t_real(2) * tl2::pi<t_real>;
-	return std::make_tuple(curvatures, S, chern_partial);
+	berry_flux /= t_real(2) * tl2::pi<t_real>;
+	return std::make_tuple(curvatures, S, berry_flux);
 }
 
 
 
+/**
+ * calculates the chern numbers times the number of brillouin zones directly (numerically not very stable)
+ * (or the berry flux in case the region is not a full brillouin zone)
+ * @see equ. 9 in (McClarty 2022)
+ * @see https://en.wikipedia.org/wiki/Berry_connection_and_curvature
+ */
+template<class t_vec, class t_vec_real,
+	class t_mat, class t_mat33_real, class t_S,
+	typename t_cplx = typename t_vec::value_type,
+	typename t_real = typename t_cplx::value_type,
+	typename t_size = std::size_t>
+t_vec chern_numbers(
+	const std::function<std::tuple<t_mat, t_S>(const t_vec_real& Q, bool)>& get_evecs,
+	const t_vec_real& Q_start, const t_vec_real& Q_dir1, const t_vec_real& Q_dir2,
+	t_real eps = std::numeric_limits<t_real>::epsilon(),
+	t_real delta_diff = 1e-6, t_real delta_int = 1e-2,
+	t_size dim1 = 0, t_size dim2 = 1, bool commutator = true)
+#ifndef SWIG  // TODO: remove this as soon as swig understands concepts
+requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
+#endif
+{
+	// grid size
+	const t_size N = t_size(1. / delta_int);
+
+	t_vec_real Q_step1 = Q_dir1 / t_real(N /*- 1*/);
+	t_vec_real Q_step2 = Q_dir2 / t_real(N /*- 1*/);
+
+	t_vec chern_nums{};
+
+	for(t_size i = 0; i < N; ++i)
+	for(t_size j = 0; j < N; ++j)
+	{
+		t_vec_real Q = Q_start + Q_step1*t_real(i) + Q_step2*t_real(j);
+
+		std::vector<t_cplx> curvs = std::get<0>(berry_curvatures<
+			t_vec, t_vec_real, t_mat, t_mat33_real, t_S, t_cplx, t_real, t_size>(
+				get_evecs, Q, Q_step1, Q_step2,
+				delta_diff, delta_int, eps,
+				dim1, dim2, commutator));
+
+		// initialise by resetting chern numbers to zeros
+		if(!chern_nums.size())
+			chern_nums = tl2::zero<t_vec>(curvs.size());
+
+		// numerically integrate the brillouin zone area for each band
+		for(t_size band = 0; band < curvs.size(); ++band)
+			chern_nums[band] += curvs[band] * delta_int * delta_int;
+	}
+
+	chern_nums /= t_real(2) * tl2::pi<t_real>;
+
+	// should be integers
+	return chern_nums;
+}
+// --------------------------------------------------------------------
+
+
+
+// --------------------------------------------------------------------
+// FHS methods, see: (Fukui 2005) and (Nakamura 2024)
+// --------------------------------------------------------------------
 /**
  * calculates the berry curvatures via the FHS method
  * @see (Nakamura 2024)
@@ -323,7 +452,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 
 	std::vector<t_cplx> curvatures{};
 	curvatures.reserve(BANDS);
-	t_vec chern_partial = tl2::zero<t_vec>(BANDS);
+	t_vec berry_flux = tl2::zero<t_vec>(BANDS);
 
 	if(BANDS == 0)
 		return std::make_tuple(curvatures, S, t_vec{});
@@ -397,71 +526,15 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 
 			for(t_size band2 = band; band2 < band + degen_bands[band]; ++band2)
 			{
-				chern_partial[band2] = curv /*/ t_real(num_degen_bands)*/;
+				berry_flux[band2] = curv /*/ t_real(num_degen_bands)*/;
 				curvatures.push_back(curv / Q_area /*/ t_real(num_degen_bands)*/);
 			}
 
 			band += degen_bands[band];
 	}
 
-	chern_partial /= t_real(2) * tl2::pi<t_real>;
-	return std::make_tuple(curvatures, S, chern_partial);
-}
-
-
-
-/**
- * calculates the chern numbers times the number of brillouin zones directly (numerically not very stable)
- * (or the berry flux in case the region is not a full brillouin zone)
- * @see equ. 9 in (McClarty 2022)
- * @see https://en.wikipedia.org/wiki/Berry_connection_and_curvature
- */
-template<class t_vec, class t_vec_real, class t_mat, class t_S,
-	typename t_cplx = typename t_vec::value_type,
-	typename t_real = typename t_cplx::value_type,
-	typename t_size = std::size_t>
-t_vec chern_numbers(
-	const std::function<std::tuple<t_mat, t_S>(const t_vec_real& Q, bool)>& get_evecs,
-	const t_vec_real& Q_start, const t_vec_real& Q_dir1, const t_vec_real& Q_dir2,
-	t_real eps = std::numeric_limits<t_real>::epsilon(),
-	t_real delta_diff = 1e-6, t_real delta_int = 1e-2,
-	t_size dim1 = 0, t_size dim2 = 1, bool commutator = true)
-#ifndef SWIG  // TODO: remove this as soon as swig understands concepts
-requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
-#endif
-{
-	// grid size
-	const t_size N = t_size(1. / delta_int);
-
-	t_vec_real Q_step1 = Q_dir1 / t_real(N /*- 1*/);
-	t_vec_real Q_step2 = Q_dir2 / t_real(N /*- 1*/);
-
-	t_vec chern_nums{};
-
-	for(t_size i = 0; i < N; ++i)
-	for(t_size j = 0; j < N; ++j)
-	{
-		t_vec_real Q = Q_start + Q_step1*t_real(i) + Q_step2*t_real(j);
-
-		std::vector<t_cplx> curvs = std::get<0>(berry_curvatures<
-			t_vec, t_vec_real, t_mat, t_S, t_cplx, t_real, t_size>(
-				get_evecs, Q, Q_step1, Q_step2,
-				delta_diff, delta_int, eps,
-				dim1, dim2, commutator));
-
-		// initialise by resetting chern numbers to zeros
-		if(!chern_nums.size())
-			chern_nums = tl2::zero<t_vec>(curvs.size());
-
-		// numerically integrate the brillouin zone area for each band
-		for(t_size band = 0; band < curvs.size(); ++band)
-			chern_nums[band] += curvs[band] * delta_int * delta_int;
-	}
-
-	chern_nums /= t_real(2) * tl2::pi<t_real>;
-
-	// should be integers
-	return chern_nums;
+	berry_flux /= t_real(2) * tl2::pi<t_real>;
+	return std::make_tuple(curvatures, S, berry_flux);
 }
 
 
@@ -588,70 +661,15 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	// should be integers
 	return chern_nums;
 }
+// --------------------------------------------------------------------
+
+}  // namespace magdyn
 
 
 
-/**
- * get a function returning the matrix of eigenstates at specific Q
- */
-template<class t_mat, class t_vec, class t_vec_real, class t_magdyn, class t_perm>
-std::function<std::tuple<t_mat, typename t_magdyn::SofQE>(const t_vec_real& Q, bool)>
-get_evecmat_func(const t_magdyn *magdyn, const t_perm *perm = nullptr, bool use_site_phases = false)
-{
-	using t_cplx = typename t_magdyn::t_cplx_;
-	using t_real = typename t_magdyn::t_real_;
-	using MagneticSite = typename t_magdyn::MagneticSite;
-
-	constexpr const t_cplx imag(0., 1.);
-	constexpr const t_real twopi = t_real(2) * tl2::pi<t_real>;
-
-	return [magdyn, perm, imag, twopi, use_site_phases](const t_vec_real& Q, bool commutator)
-		-> std::tuple<t_mat, typename t_magdyn::SofQE>
-	{
-		typename t_magdyn::SofQE S = magdyn->CalcEnergies(Q, false);
-
-		const t_mat& evec_mat = commutator ? S.evec_mat_comm : S.evec_mat;
-		//t_mat M = evec_mat;  // incommensurate parts not considered in evec_mat
-
-		t_mat M = tl2::create<t_mat>(evec_mat.size1(), S.E_and_S.size());
-		for(std::size_t E_idx = 0; E_idx < S.E_and_S.size(); ++E_idx)
-		{
-			const auto& E_and_S = S.E_and_S[E_idx];
-			set_col<t_mat, t_vec>(M, commutator ? E_and_S.state_comm : E_and_S.state, E_idx);
-		}
-
-		if(use_site_phases)
-		{
-			const std::size_t N = magdyn->GetMagneticSitesCount();
-			const t_real phase_sign = magdyn->GetPhaseSign();
-
-			for(std::size_t site_idx = 0; site_idx < N; ++site_idx)
-			{
-				const MagneticSite& s = magdyn->GetMagneticSite(site_idx);
-				t_cplx site_phase = std::exp(-phase_sign * imag * twopi *
-					tl2::inner<t_vec_real>(s.pos_calc, S.Q_central_rlu));
-
-				for(std::size_t col_idx = 0; col_idx < M.size2(); ++col_idx)
-				{
-					M(    site_idx, col_idx) *= site_phase;
-					M(N + site_idx, col_idx) *= site_phase;
-				}
-			}
-		}
-
-		if(perm)
-		{
-			M = tl2::reorder_cols<t_mat, t_vec>(M, *perm);
-			S.E_and_S = tl2::reorder(S.E_and_S, *perm);
-		}
-
-		return std::make_tuple(M, S);
-	};
-}
-}   // namespace magdyn
-
-
-
+// --------------------------------------------------------------------
+// magpie interface
+// --------------------------------------------------------------------
 /**
  * get the berry connection for each magnon band
  */
@@ -704,13 +722,13 @@ MAGDYN_INST::CalcBerryCurvatures(
 	{
 		const t_real delta_diff = 1e-6;
 		const t_real delta_int = 1e-2;
-		t_size dim1 = 0, dim2 = 1;
+		const t_size dim1 = 0, dim2 = 1;
 
 		return berry_curvatures<
-			t_vec, t_vec3_real, t_mat, SofQE, t_cplx, t_real, t_size>(
+			t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
 				evec_func, Q, Q_step1, Q_step2,
 				delta_diff, delta_int, m_eps,
-				dim1, dim2, commutator);
+				dim1, dim2, commutator, &m_xtalB);
 	}
 	else
 	{
@@ -750,9 +768,9 @@ t_vec MAGDYN_INST::CalcChernNumbers(
 	{
 		const t_real delta_diff = 1e-6;
 		const t_real delta_int = 1e-2;
-		t_size dim1 = 0, dim2 = 1;
+		const t_size dim1 = 0, dim2 = 1;
 
-		return chern_numbers<t_vec, t_vec3_real, t_mat, SofQE,
+		return chern_numbers<t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE,
 			t_cplx, t_real, t_size>(
 				evec_func, Q_start, Q_dir1, Q_dir2, m_eps,
 				delta_diff, delta_int, dim1, dim2,
@@ -767,7 +785,7 @@ t_vec MAGDYN_INST::CalcChernNumbers(
 				m_eps, commutator);
 	}
 }
-
 // --------------------------------------------------------------------
+
 
 #endif

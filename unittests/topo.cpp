@@ -61,6 +61,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(test_magdyn_fm, t_real, t_types_real)
 		t_size>;
 
 	using t_vec3_real = typename t_magdyn::t_vec3_real;
+	using t_mat33_real = typename t_magdyn::t_mat33_real;
 	using SofQE = typename t_magdyn::SofQE;
 
 	// magnon calculator
@@ -97,14 +98,14 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(test_magdyn_fm, t_real, t_types_real)
 
 
 	// berry curvatures -- alternative calculation
-	const t_real delta_int = 2.5e-2;
+	const t_real delta_int = 2e-2;
 	t_size dim1 = 0, dim2 = 1;
 	std::vector<t_size> *perm = nullptr;
 	auto evec_func = magdyn::get_evecmat_func<t_mat, t_vec, t_vec3_real, t_magdyn>(&magdyn, perm);
 
 	std::vector<t_cplx> curvs2 = std::get<0>(
 		magdyn::berry_curvatures<
-			t_vec, t_vec3_real, t_mat, SofQE, t_cplx, t_real, t_size>(
+			t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
 				evec_func, Q, Q_dir1, Q_dir2,
 				diff_eps, delta_int, eps,
 				dim1, dim2, true));
@@ -145,8 +146,8 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(test_magdyn_fm, t_real, t_types_real)
 
 
 	// chern number -- alternative calculation
-	t_vec cs2 = magdyn::chern_numbers<t_vec, t_vec3_real, t_mat, SofQE,
-		t_cplx, t_real, t_size>(
+	t_vec cs2 = magdyn::chern_numbers<t_vec, t_vec3_real, t_mat, t_mat33_real,
+		SofQE, t_cplx, t_real, t_size>(
 			evec_func, Q_start, Q_dir1, Q_dir2, eps,
 			diff_eps, delta_int, dim1, dim2, true);
 
