@@ -88,8 +88,9 @@ bool MAGDYN_INST::CheckMagneticSite(t_size idx, bool print_error) const
 MAGDYN_TEMPL
 bool MAGDYN_INST::CheckExchangeTerm(t_size idx, bool print_error) const
 {
-	if(!m_perform_checks)
-		return true;
+	// too dangerous...
+	//if(!m_perform_checks)
+	//	return true;
 
 	const t_size N = m_exchange_terms.size();
 	if(idx >= N)
