@@ -65,7 +65,7 @@ template<class t_magdyn,
 	class t_vec3_real = typename t_magdyn::t_vec3_real>
 t_mat calc_fluctuation_matrix(const t_magdyn &mag, const t_vec3_real &Qvec)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
-requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec3_real> && tl2::is_vec<t_vec3_real>
+requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec3_real>
 #endif
 {
 	using t_cplx = typename t_magdyn::t_cplx_;
@@ -238,7 +238,7 @@ requires tl2::is_mat<t_mat33> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec3>
 	t_real weight_proj = std::abs(tl2::trace<t_mat33>(S_proj).real());
 
 	return std::make_pair(weight, weight_proj);
-};
+}
 
 
 
