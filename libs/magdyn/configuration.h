@@ -417,9 +417,9 @@ bool MAGDYN_INST::Load(const boost::property_tree::ptree& node)
 	t_real gamma = tl2::d2r<t_real>(node.get<t_real>("xtal.gamma", 90.));
 	SetCrystalLattice(a, b, c, alpha, beta, gamma);
 
-	// unit cell extents
-	m_uc_min = node.get<t_real>("xtal.unitcell_min", -0.5);
-	m_uc_max = node.get<t_real>("xtal.unitcell_max", +0.5);
+	// unit cell extents, use [0, 1] defaults for compatibility
+	m_uc_min = node.get<t_real>("xtal.unitcell_min", 0. /*-0.5*/);
+	m_uc_max = node.get<t_real>("xtal.unitcell_max", 1. /*+0.5*/);
 
 	// scattering plane
 	t_real ah = node.get<t_real>("xtal.plane_ah", 1.);
