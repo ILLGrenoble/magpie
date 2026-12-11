@@ -539,7 +539,7 @@ void GroundStateDlg::Minimise()
 
 		for(int row = 0; row < m_spinstab->rowCount(); ++row)
 		{
-			QCheckBox *u_fixed = reinterpret_cast<QCheckBox*>(
+			QCheckBox *u_fixed = qobject_cast<QCheckBox*>(
 				m_spinstab->cellWidget(row, COL_SPIN_U_FIXED));
 			if(u_fixed && u_fixed->isChecked())
 			{
@@ -548,7 +548,7 @@ void GroundStateDlg::Minimise()
 				fixed_spins.emplace(std::move(fixed_name));
 			}
 
-			QCheckBox *v_fixed = reinterpret_cast<QCheckBox*>(
+			QCheckBox *v_fixed = qobject_cast<QCheckBox*>(
 				m_spinstab->cellWidget(row, COL_SPIN_V_FIXED));
 			if(v_fixed && v_fixed->isChecked())
 			{

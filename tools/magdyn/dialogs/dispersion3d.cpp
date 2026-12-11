@@ -826,7 +826,7 @@ void Dispersion3DDlg::ToggleBand()
 	if(int(band_idx) >= m_table_bands->rowCount())
 		return;
 
-	QCheckBox* box = reinterpret_cast<QCheckBox*>(
+	QCheckBox* box = qobject_cast<QCheckBox*>(
 		m_table_bands->cellWidget(int(band_idx), COL_BC_ACTIVE));
 	if(!box)
 		return;

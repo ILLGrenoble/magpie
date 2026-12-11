@@ -452,7 +452,7 @@ bool DiffDlg::IsGroupVelocityBandEnabled(t_size idx) const
 	if(!m_table_bands_gv || int(idx) >= m_table_bands_gv->rowCount())
 		return true;
 
-	QCheckBox* box = reinterpret_cast<QCheckBox*>(m_table_bands_gv->cellWidget(int(idx), COL_GV_ACTIVE));
+	QCheckBox* box = qobject_cast<QCheckBox*>(m_table_bands_gv->cellWidget(int(idx), COL_GV_ACTIVE));
 	if(!box)
 		return true;
 

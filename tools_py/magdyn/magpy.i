@@ -499,9 +499,10 @@
 	 */
 	void calc(t_MagDyn& magdyn)
 	{
-		magdyn.CalcExternalField();
-		magdyn.CalcMagneticSites();
-		magdyn.CalcExchangeTerms();
+		magdyn.CalcMagneticStructure();
+		//magdyn.CalcExternalField();
+		//magdyn.CalcMagneticSites();
+		//magdyn.CalcExchangeTerms();
 	}
 
 

@@ -412,6 +412,9 @@ public:
 	// --------------------------------------------------------------------
 	// calculation functions
 	// --------------------------------------------------------------------
+	// (re)calculate the entire magnetic structure
+	void CalcMagneticStructure();
+
 	// calculate the rotation matrix for the external field
 	void CalcExternalField();
 	t_vec3_real GetExternalFieldLab(bool include_magnitude = true) const;

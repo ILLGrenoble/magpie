@@ -289,6 +289,7 @@ void magpie_set_temperature(t_magpie _mag, t_real T)
 		return;
 
 	MagpieData *dat = reinterpret_cast<MagpieData*>(_mag);
+	dat->rtree_S.clear();
 	dat->mag.SetTemperature(T);
 }
 
@@ -312,7 +313,10 @@ void magpie_set_field(t_magpie _mag, t_real B,
 	field.keep_spin_signs = (keep_spin_signs != 0);
 
 	MagpieData *dat = reinterpret_cast<MagpieData*>(_mag);
+	dat->rtree_S.clear();
 	dat->mag.SetExternalField(field);
+
+	dat->mag.CalcMagneticStructure();
 }
 
 

@@ -469,7 +469,7 @@ bool TopologyDlg::IsBerryCurvatureBandEnabled(t_size idx) const
 	if(!m_table_bands_bc || int(idx) >= m_table_bands_bc->rowCount())
 		return true;
 
-	QCheckBox* box = reinterpret_cast<QCheckBox*>(m_table_bands_bc->cellWidget(int(idx), COL_BC_ACTIVE));
+	QCheckBox* box = qobject_cast<QCheckBox*>(m_table_bands_bc->cellWidget(int(idx), COL_BC_ACTIVE));
 	if(!box)
 		return true;
 

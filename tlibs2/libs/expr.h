@@ -51,8 +51,10 @@
 #include <vector>
 #include <stack>
 #include <memory>
+#include <type_traits>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 #ifdef TL2_USE_THREADS
 	#include <future>
@@ -125,6 +127,16 @@ t_num expr_unop(char op, t_num val)
 }
 
 
+template<class t_val>
+inline t_val expr_get_memval(const void* mem)
+requires std::is_trivially_copyable_v<t_val>
+{
+	t_val val{};
+	std::memcpy(&val, mem, sizeof(val));
+	return val;
+}
+
+
 template<typename t_num = double> class ExprParser;
 
 
@@ -154,7 +166,7 @@ public:
 	{
 		for(std::size_t ip = 0; ip < size;)
 		{
-			const Op op = *reinterpret_cast<const Op*>(code + ip++);
+			const Op op = expr_get_memval<Op>(code + ip++);
 
 			switch(op)
 			{
@@ -167,7 +179,7 @@ public:
 				// binary operation
 				case Op::BINOP:
 				{
-					char binop = *reinterpret_cast<const char*>(code + ip++);
+					char binop = expr_get_memval<char>(code + ip++);
 
 					t_num val2 = m_stack.top(); m_stack.pop();
 					t_num val1 = m_stack.top(); m_stack.pop();
@@ -183,7 +195,7 @@ public:
 				// unary operation
 				case Op::UNOP:
 				{
-					char unop = *reinterpret_cast<const char*>(code + ip++);
+					char unop = expr_get_memval<char>(code + ip++);
 
 					t_num val = m_stack.top(); m_stack.pop();
 					t_num result = expr_unop<t_num>(unop, val);
@@ -197,11 +209,10 @@ public:
 				// push a variable onto the stack
 				case Op::PUSH_VAR:
 				{
-					std::size_t len = *reinterpret_cast<const std::size_t*>(code + ip);
+					std::size_t len = expr_get_memval<std::size_t>(code + ip);
 					ip += sizeof(len);
 
-					std::string var(reinterpret_cast<const char*>(code + ip),
-						reinterpret_cast<const char*>(code + ip+len));
+					std::string var(reinterpret_cast<const char*>(code + ip), len);
 					ip += len;
 
 					t_num val = context.get_var_or_const(var);
@@ -215,7 +226,7 @@ public:
 				// push a value onto the stack
 				case Op::PUSH_VAL:
 				{
-					t_num val = *reinterpret_cast<const t_num*>(code + ip);
+					t_num val = expr_get_memval<t_num>(code + ip);
 					ip += sizeof(val);
 
 					m_stack.push(val);
@@ -228,14 +239,13 @@ public:
 				// call a function
 				case Op::CALL:
 				{
-					std::uint8_t numargs = *reinterpret_cast<const std::uint8_t*>(code + ip);
+					std::uint8_t numargs = expr_get_memval<std::uint8_t>(code + ip);
 					ip += sizeof(numargs);
 
-					std::size_t len = *reinterpret_cast<const std::size_t*>(code + ip);
+					std::size_t len = expr_get_memval<std::size_t>(code + ip);
 					ip += sizeof(len);
 
-					std::string fkt(reinterpret_cast<const char*>(code + ip),
-						reinterpret_cast<const char*>(code + ip+len));
+					std::string fkt(reinterpret_cast<const char*>(code + ip), len);
 					ip += len;
 
 					if(numargs == 0)
@@ -279,11 +289,10 @@ public:
 				// assign a variable
 				case Op::ASSIGN:
 				{
-					std::size_t identlen = *reinterpret_cast<const std::size_t*>(code + ip);
+					std::size_t identlen = expr_get_memval<std::size_t>(code + ip);
 					ip += sizeof(identlen);
 
-					std::string ident(reinterpret_cast<const char*>(code + ip),
-						reinterpret_cast<const char*>(code + ip+identlen));
+					std::string ident(reinterpret_cast<const char*>(code + ip), identlen);
 					ip += identlen;
 
 					t_num val = m_stack.top(); m_stack.pop();

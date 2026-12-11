@@ -418,9 +418,9 @@ void MagDynDlg::SyncToKernel()
 		auto *dmi_x = static_cast<t_numitem*>(m_termstab->item(row, COL_XCH_DMI_X));
 		auto *dmi_y = static_cast<t_numitem*>(m_termstab->item(row, COL_XCH_DMI_Y));
 		auto *dmi_z = static_cast<t_numitem*>(m_termstab->item(row, COL_XCH_DMI_Z));
-		QComboBox *site_1 = reinterpret_cast<QComboBox*>(
+		QComboBox *site_1 = qobject_cast<QComboBox*>(
 			m_termstab->cellWidget(row, COL_XCH_ATOM1_IDX));
-		QComboBox *site_2 = reinterpret_cast<QComboBox*>(
+		QComboBox *site_2 = qobject_cast<QComboBox*>(
 			m_termstab->cellWidget(row, COL_XCH_ATOM2_IDX));
 
 		t_numitem *gen_xx = nullptr, *gen_xy = nullptr, *gen_xz = nullptr;

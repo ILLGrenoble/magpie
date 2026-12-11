@@ -777,7 +777,7 @@ bool Dispersion3DDlg::IsBandEnabled(t_size idx) const
 	if(!m_table_bands || int(idx) >= m_table_bands->rowCount())
 		return true;
 
-	QCheckBox* box = reinterpret_cast<QCheckBox*>(
+	QCheckBox* box = qobject_cast<QCheckBox*>(
 		m_table_bands->cellWidget(int(idx), COL_BC_ACTIVE));
 	if(!box)
 		return true;

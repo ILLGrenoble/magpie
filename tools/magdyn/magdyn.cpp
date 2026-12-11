@@ -141,7 +141,7 @@ MagDynDlg::~MagDynDlg()
 		if(!dlg || !*dlg)
 			continue;
 
-		delete reinterpret_cast<QDialog*>(*dlg);
+		delete qobject_cast<QDialog*>(*dlg);
 		*dlg = nullptr;
 	}
 }

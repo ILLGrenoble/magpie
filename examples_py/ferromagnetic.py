@@ -81,9 +81,7 @@ mag.AddExchangeTerm(coupling)
 
 
 # calculate sites and couplings
-mag.CalcExternalField();
-mag.CalcMagneticSites();
-mag.CalcExchangeTerms();
+mag.CalcMagneticStructure()
 
 
 # minimum energy

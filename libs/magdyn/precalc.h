@@ -42,6 +42,19 @@
 // --------------------------------------------------------------------
 // pre-calculation functions
 // --------------------------------------------------------------------
+
+/**
+ * (re)calculate the entire magnetic structure
+ */
+MAGDYN_TEMPL void MAGDYN_INST::CalcMagneticStructure()
+{
+	CalcExternalField();
+	CalcMagneticSites();
+	CalcExchangeTerms();
+}
+
+
+
 /**
  * calculate the rotation matrix for the external field
  */

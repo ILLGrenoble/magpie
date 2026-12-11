@@ -205,7 +205,7 @@ bool BandsDlg::IsChecked(std::size_t idx) const
 	if(!m_table_bands || int(idx) >= m_table_bands->rowCount())
 		return true;
 
-	QCheckBox* box = reinterpret_cast<QCheckBox*>(
+	QCheckBox* box = qobject_cast<QCheckBox*>(
 		m_table_bands->cellWidget(int(idx), COL_ACTIVE));
 	if(!box)
 		return true;
@@ -223,7 +223,7 @@ void BandsDlg::SetChecked(std::size_t idx, bool active)
 	if(!m_table_bands || int(idx) >= m_table_bands->rowCount())
 		return;
 
-	QCheckBox* box = reinterpret_cast<QCheckBox*>(
+	QCheckBox* box = qobject_cast<QCheckBox*>(
 		m_table_bands->cellWidget(int(idx), COL_ACTIVE));
 	if(!box)
 		return;

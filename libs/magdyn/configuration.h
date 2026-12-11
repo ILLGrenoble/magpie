@@ -430,10 +430,7 @@ bool MAGDYN_INST::Load(const boost::property_tree::ptree& node)
 	t_real bl = node.get<t_real>("xtal.plane_bl", 0.);
 	SetScatteringPlane(ah, ak, al, bh, bk, bl);
 
-	CalcExternalField();
-	CalcMagneticSites();
-	CalcExchangeTerms();
-
+	CalcMagneticStructure();
 	return true;
 }
 

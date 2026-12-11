@@ -385,7 +385,7 @@ bool FormFactorDlg::IsFormFactorIndexEnabled(t_size idx) const
 	if(!m_table_ff || int(idx) >= m_table_ff->rowCount())
 		return true;
 
-	QCheckBox* box = reinterpret_cast<QCheckBox*>(m_table_ff->cellWidget(int(idx), COL_FF_ACTIVE));
+	QCheckBox* box = qobject_cast<QCheckBox*>(m_table_ff->cellWidget(int(idx), COL_FF_ACTIVE));
 	if(!box)
 		return true;
 

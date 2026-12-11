@@ -79,9 +79,7 @@ void MAGDYN_INST::SymmetriseMagneticSites(const std::vector<t_mat44_real>& symop
 MAGDYN_TEMPL
 void MAGDYN_INST::SymmetriseExchangeTerms(const std::vector<t_mat44_real>& symops)
 {
-	CalcExternalField();
-	CalcMagneticSites();
-	CalcExchangeTerms();
+	CalcMagneticStructure();
 
 	ExchangeTerms newterms;
 	newterms.reserve(GetExchangeTermsCount() * symops.size());
@@ -263,9 +261,7 @@ void MAGDYN_INST::GeneratePossibleExchangeTerms(
 		t_real length{};
 	};
 
-	CalcExternalField();
-	CalcMagneticSites();
-	CalcExchangeTerms();
+	CalcMagneticStructure();
 
 	const t_size num_sites = GetMagneticSitesCount();
 
@@ -427,30 +423,29 @@ void MAGDYN_INST::RemoveUnusedExchangeTerms()
 {
 	ExchangeTerms& couplings = GetExchangeTerms();
 
+	auto is_zero = [](const std::string& str) -> bool
+	{
+		if(str == "" || str == "0" || str == "0." || str == "0.0")
+			return true;
+		return false;
+	};
+
 	for(auto iter = couplings.begin(); iter != couplings.end();)
 	{
 		ExchangeTerm& term = *iter;
 
 		bool no_J = false;
-		if(term.J == "" || term.J == "0")
+		if(is_zero(term.J))
 			no_J = true;
 
 		bool no_dmi = false;
-		if((term.dmi[0] == "" || term.dmi[0] == "0") &&
-			(term.dmi[1] == "" || term.dmi[1] == "0") &&
-			(term.dmi[2] == "" || term.dmi[2] == "0"))
+		if(is_zero(term.dmi[0]) && is_zero(term.dmi[1]) && is_zero(term.dmi[2]))
 			no_dmi = true;
 
 		bool no_genJ = false;
-		if((term.Jgen[0][0] == "" || term.Jgen[0][0] == "0") &&
-			(term.Jgen[0][1] == "" || term.Jgen[0][1] == "0") &&
-			(term.Jgen[0][2] == "" || term.Jgen[0][2] == "0") &&
-			(term.Jgen[1][0] == "" || term.Jgen[1][0] == "0") &&
-			(term.Jgen[1][1] == "" || term.Jgen[1][1] == "0") &&
-			(term.Jgen[1][2] == "" || term.Jgen[1][2] == "0") &&
-			(term.Jgen[2][0] == "" || term.Jgen[2][0] == "0") &&
-			(term.Jgen[2][1] == "" || term.Jgen[2][1] == "0") &&
-			(term.Jgen[2][2] == "" || term.Jgen[2][2] == "0"))
+		if(is_zero(term.Jgen[0][0]) && is_zero(term.Jgen[0][1]) && is_zero(term.Jgen[0][2]) &&
+			is_zero(term.Jgen[1][0]) && is_zero(term.Jgen[1][1]) && is_zero(term.Jgen[1][2]) &&
+			is_zero(term.Jgen[2][0]) && is_zero(term.Jgen[2][1]) && is_zero(term.Jgen[2][2]))
 			no_genJ = true;
 
 		bool invalid_site = false;
