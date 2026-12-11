@@ -182,9 +182,9 @@ void MagDynDlg::SyncSiteComboBoxes()
 	// iterate couplings and update their site selection combo boxes
 	for(int row = 0; row < m_termstab->rowCount(); ++row)
 	{
-		SitesComboBox *site_1 = reinterpret_cast<SitesComboBox*>(
+		SitesComboBox *site_1 = dynamic_cast<SitesComboBox*>(
 			m_termstab->cellWidget(row, COL_XCH_ATOM1_IDX));
-		SitesComboBox *site_2 = reinterpret_cast<SitesComboBox*>(
+		SitesComboBox *site_2 = dynamic_cast<SitesComboBox*>(
 			m_termstab->cellWidget(row, COL_XCH_ATOM2_IDX));
 
 		SyncSiteComboBox(site_1, site_1->currentText().toStdString());
@@ -351,7 +351,7 @@ void MagDynDlg::AddTermTabItem(
 			// also clone site selection combo boxes
 			if(thecol == COL_XCH_ATOM1_IDX || thecol == COL_XCH_ATOM2_IDX)
 			{
-				SitesComboBox *combo_old = reinterpret_cast<SitesComboBox*>(
+				SitesComboBox *combo_old = dynamic_cast<SitesComboBox*>(
 					m_termstab->cellWidget(m_terms_cursor_row, thecol));
 				SitesComboBox *combo = CreateSitesComboBox(
 					combo_old->currentText().toStdString());
@@ -605,9 +605,9 @@ void MagDynDlg::DelTabItem(QTableWidget *pTab, int begin, int end)
 		if(tab != m_termstab)
 			return;
 
-		SitesComboBox *combo1 = reinterpret_cast<SitesComboBox*>(
+		SitesComboBox *combo1 = dynamic_cast<SitesComboBox*>(
 			tab->cellWidget(row, COL_XCH_ATOM1_IDX));
-		SitesComboBox *combo2 = reinterpret_cast<SitesComboBox*>(
+		SitesComboBox *combo2 = dynamic_cast<SitesComboBox*>(
 			tab->cellWidget(row, COL_XCH_ATOM2_IDX));
 
 		if(combo1)
@@ -738,7 +738,7 @@ void MagDynDlg::MoveTabItemUp(QTableWidget *pTab)
 			// clone site selection combo boxes
 			if(pTab == m_termstab && (col == COL_XCH_ATOM1_IDX || col == COL_XCH_ATOM2_IDX))
 			{
-				SitesComboBox *combo_old = reinterpret_cast<SitesComboBox*>(
+				SitesComboBox *combo_old = dynamic_cast<SitesComboBox*>(
 					pTab->cellWidget(row + 1, col));
 				SitesComboBox *combo = CreateSitesComboBox(
 					combo_old->currentText().toStdString());
@@ -807,7 +807,7 @@ void MagDynDlg::MoveTabItemDown(QTableWidget *pTab)
 			// clone site selection combo boxes
 			if(pTab == m_termstab && (col == COL_XCH_ATOM1_IDX || col == COL_XCH_ATOM2_IDX))
 			{
-				SitesComboBox *combo_old = reinterpret_cast<SitesComboBox*>(
+				SitesComboBox *combo_old = dynamic_cast<SitesComboBox*>(
 					pTab->cellWidget(row, col));
 				SitesComboBox *combo = CreateSitesComboBox(
 					combo_old->currentText().toStdString());

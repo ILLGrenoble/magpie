@@ -286,7 +286,9 @@
 		field.align_spins = align_spins;
 
 		magdyn.SetExternalField(field);
-		magdyn.CalcExternalField();
+
+		magdyn.CalcMagneticStructure();
+		//magdyn.CalcExternalField();
 	}
 
 
