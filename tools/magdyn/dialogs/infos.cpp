@@ -89,7 +89,7 @@ InfoDlg::InfoDlg(QWidget* parent, QSettings *sett)
 
 	auto labelPaper = new QLabel(
 		"Paper on Magpie: "
-		"<a href=\"https://doi.org/10.48550/arXiv.2610.15790\">10.48550/arXiv.2610.15790</a>."
+		"<a href=\"https://doi.org/10.1016/j.softx.2026.103321\">10.1016/j.softx.2026.103321</a>."
 		"<br>Paper on its Predecessor Software: "
 		"<a href=\"https://doi.org/10.1016/j.softx.2023.101471\">10.1016/j.softx.2023.101471</a>."
 		"<br>This program implements the formalism from "
