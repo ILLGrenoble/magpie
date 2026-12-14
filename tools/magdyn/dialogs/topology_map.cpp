@@ -189,9 +189,9 @@ QWidget* TopologyDlg::CreateBerryCurvatureMapPanel()
 	m_B_filter_min_enable_bcm->setToolTip("Enable minimum cutoff Berry curvature for filtering numerical artefacts.");
 
 	m_B_filter_min_bcm = new QDoubleSpinBox(panel);
-	m_B_filter_min_bcm->setDecimals(2);
-	m_B_filter_min_bcm->setMinimum(-999999.99);
-	m_B_filter_min_bcm->setMaximum(999999.99);
+	m_B_filter_min_bcm->setDecimals(4);
+	m_B_filter_min_bcm->setMinimum(-999999.9999);
+	m_B_filter_min_bcm->setMaximum(999999.9999);
 	m_B_filter_min_bcm->setSingleStep(1.);
 	m_B_filter_min_bcm->setValue(-100.);
 	m_B_filter_min_bcm->setSizePolicy(QSizePolicy{QSizePolicy::Expanding, QSizePolicy::Preferred});
@@ -203,9 +203,9 @@ QWidget* TopologyDlg::CreateBerryCurvatureMapPanel()
 	m_B_filter_max_enable_bcm->setToolTip("Enable maximum cutoff Berry curvature for filtering numerical artefacts.");
 
 	m_B_filter_max_bcm = new QDoubleSpinBox(panel);
-	m_B_filter_max_bcm->setDecimals(2);
-	m_B_filter_max_bcm->setMinimum(-999999.99);
-	m_B_filter_max_bcm->setMaximum(999999.99);
+	m_B_filter_max_bcm->setDecimals(4);
+	m_B_filter_max_bcm->setMinimum(-999999.9999);
+	m_B_filter_max_bcm->setMaximum(999999.9999);
 	m_B_filter_max_bcm->setSingleStep(1.);
 	m_B_filter_max_bcm->setValue(100.);
 	m_B_filter_max_bcm->setSizePolicy(QSizePolicy{QSizePolicy::Expanding, QSizePolicy::Preferred});
