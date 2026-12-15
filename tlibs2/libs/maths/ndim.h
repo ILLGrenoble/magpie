@@ -2351,11 +2351,30 @@ template<class t_mat>
 std::tuple<t_mat, bool> inv(const t_mat& mat)
 requires is_mat<t_mat>
 {
+	using T = typename t_mat::value_type;
+
 	// fails if matrix is not square, TODO: fix
 	if constexpr(tl2::is_dyn_mat<t_mat>)
 		assert((mat.size1() == mat.size2()));
 	else
 		static_assert(t_mat::size1() == t_mat::size2());
+
+	const std::size_t N = mat.size1();
+	t_mat matInv;
+	if constexpr(is_dyn_mat<t_mat>)
+		matInv = t_mat{N, N};
+
+	if(N == 0)
+	{
+		return std::make_tuple(matInv, false);
+	}
+	else if(N == 1)
+	{
+		if(equals<T>(mat(0, 0), 0))
+			return std::make_tuple(matInv, false);
+		matInv(0, 0) = T(1) / mat(0, 0);
+		return std::make_tuple(matInv, true);
+	}
 
 #ifdef __TLIBS2_USE_LAPACK__
 
@@ -2363,10 +2382,8 @@ requires is_mat<t_mat>
 
 #else
 
-	using T = typename t_mat::value_type;
 	using t_vec = std::vector<T>;
 
-	const std::size_t N = mat.size1();
 	const auto& matFlat = matvec_adapter<t_mat>{mat};
 	const T fullDet = tl2::flat_det<t_vec>(matFlat, N);
 
@@ -2374,7 +2391,6 @@ requires is_mat<t_mat>
 	if(equals<T>(fullDet, 0))
 		return std::make_tuple(t_mat{}, false);
 
-	t_mat matInv;
 	if constexpr(is_dyn_mat<t_mat>)
 		matInv = t_mat{N, N};
 
