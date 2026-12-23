@@ -262,9 +262,12 @@ requires is_vec<t_vec> && is_mat<t_mat>
 
 	// norm of rest vector
 	T n = T(0);
-	for(std::size_t i=row; i<N; ++i)
+	for(std::size_t i = row; i < N; ++i)
 		n += vec[i]*vec[i];
+
 	vecSub[row] = std::sqrt(n);
+	if(std::real(vec[row]) < T(0))
+		vecSub[row] = -vecSub[row];
 
 	const t_vec vecOp = vec - vecSub;
 	const auto vecOp_size = vecOp.size();

@@ -2394,13 +2394,19 @@ requires is_mat<t_mat>
 	if constexpr(is_dyn_mat<t_mat>)
 		matInv = t_mat{N, N};
 
+	if(N == 1)
+	{
+		matInv(0, 0) = 1. / fullDet;
+		return std::make_tuple(matInv, true);
+	}
+
 	for(std::size_t i = 0; i < N; ++i)
 	{
 		for(std::size_t j = 0; j < N; ++j)
 		{
-			const T sgn = ((i+j) % 2) == 0 ? T(1) : T(-1);
+			const T sgn = ((i + j) % 2) == 0 ? T(1) : T(-1);
 			const t_vec subMat = tl2::flat_submat<t_vec>(matFlat, N, N, i, j);
-			matInv(j,i) = sgn * tl2::flat_det<t_vec>(subMat, N-1);
+			matInv(j,i) = sgn * tl2::flat_det<t_vec>(subMat, N - 1);
 		}
 	}
 
