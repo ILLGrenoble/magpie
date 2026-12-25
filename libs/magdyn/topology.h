@@ -583,29 +583,29 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 				if(!crossing[band])
 					continue;
 
-				t_real best_dot = -std::numeric_limits<t_real>::max();
-				t_size best_band = BANDS;
+				t_real max_dot = -std::numeric_limits<t_real>::max();
+				t_size max_band = BANDS;
 				for(t_size band2 = 0; band2 < BANDS; ++band2)
 				{
 					if(!crossing[band2] || used[band2])
 						continue;
 
 					t_real cur_dot = std::abs(dot(band, band2));
-					if(cur_dot <= best_dot)
+					if(cur_dot <= max_dot)
 						continue;
 
-					best_dot = cur_dot;
-					best_band = band2;
+					max_dot = cur_dot;
+					max_band = band2;
 				}
 
-				if(best_band >= BANDS)
+				if(max_band >= BANDS)
 				{
 					ok = false;
 					break;
 				}
 
-				used[best_band] = true;
-				tl2::set_col<t_mat, t_vec>(vecs_new, tl2::col<t_mat, t_vec>(*loop_elem, best_band), band);
+				used[max_band] = true;
+				tl2::set_col<t_mat, t_vec>(vecs_new, tl2::col<t_mat, t_vec>(*loop_elem, max_band), band);
 			}
 
 			if(ok)
