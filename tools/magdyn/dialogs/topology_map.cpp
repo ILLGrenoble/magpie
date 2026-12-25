@@ -907,8 +907,7 @@ void TopologyDlg::BerryCurvatureMapPlotMouseMove(QMouseEvent* evt)
 
 		if(band < m_chern_groups_bcm.size())
 		{
-			auto [ group_beg, group_end ] = std::equal_range(
-				m_chern_groups_bcm.begin(), m_chern_groups_bcm.end(), m_chern_groups_bcm[band]);
+			auto [ group_beg, group_end ] = std::ranges::equal_range(m_chern_groups_bcm, m_chern_groups_bcm[band]);
 			if(std::ranges::distance(group_beg, group_end) > 1)
 			{
 				status += QString(" (Bands %1 to %2)")
