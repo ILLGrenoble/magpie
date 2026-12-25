@@ -583,10 +583,10 @@ public:
 		if(size <= m_size)
 			return;
 
-		m_size = size;
-		if(m_size > STATIC_SIZE)
+		size_type new_size = size;
+		if(new_size > STATIC_SIZE)
 		{
-			const size_t dyn_size = m_size - STATIC_SIZE;
+			const size_t dyn_size = new_size - STATIC_SIZE;
 			m_data.reserve(dyn_size);
 		}
 	}

@@ -525,7 +525,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		? tl2::norm(tl2::cross(*xtalB * Q_step1, *xtalB * Q_step2))
 		: tl2::norm(tl2::cross(Q_step1, Q_step2));
 	if(tl2::equals_0(Q_area, eps*eps))
-		return std::make_tuple(t_vec{}, S, berry_flux);
+		return std::make_tuple(tl2::create_init<t_vec>(BANDS, g_invalid<t_cplx>), S, berry_flux);
 
 	t_vec_real Q00 = Q - Q_step1*t_real(0.5) - Q_step2*t_real(0.5);
 	t_vec_real Q01 = Q00 + Q_step2;
@@ -538,7 +538,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	auto [ evecs11, S11 ] = get_evecs(Q11, commutator);
 
 	if(evecs00.size2() != BANDS || evecs01.size2() != BANDS || evecs10.size2() != BANDS || evecs11.size2() != BANDS)
-		return std::make_tuple(curvatures, S, t_vec{});
+		return std::make_tuple(tl2::create_init<t_vec>(BANDS, g_invalid<t_cplx>), S, t_vec{});
 
 	std::array<const t_mat*, 4> loop { &evecs00, &evecs01, &evecs10, &evecs11 };
 

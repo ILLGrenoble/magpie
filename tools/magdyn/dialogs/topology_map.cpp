@@ -37,7 +37,6 @@ namespace asio = boost::asio;
 #include <ranges>
 
 #include <QtWidgets/QGridLayout>
-#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QFileDialog>
 
@@ -499,8 +498,13 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 
 	t_size expected_bands = dyn.GetMagneticSitesCount() * 2;
 	if(dyn.IsIncommensurate())
-		expected_bands *= 3;
+		expected_bands *= std::ranges::count(dyn.GetCalcHamiltonian(), true);
 	m_band_bcm->setMaximum(expected_bands);
+	if(expected_bands < 1)
+	{
+		ShowError(QString("No Hamiltonians selected.").toStdString().c_str());
+		return;
+	}
 
 	m_data_bcm.clear();
 	m_data_bcm.resize(Q_count_1*Q_count_2);

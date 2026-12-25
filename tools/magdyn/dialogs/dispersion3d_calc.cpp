@@ -264,7 +264,7 @@ void Dispersion3DDlg::Calculate()
 
 	// calculate the dispersion
 	t_magdyn dyn = *m_dyn;
-	dyn.SetUniteDegenerateEnergies(unite_degen);
+	dyn.SetUniteDegenerateEnergies(unite_degen && !use_berry);
 
 	// tread pool and mutex to protect the data vectors
 	asio::thread_pool pool{g_num_threads};

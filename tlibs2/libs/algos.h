@@ -228,11 +228,10 @@ t_cont_perm get_perm(const t_cont& cont)
 template<class t_vec, class t_perm = std::vector<std::size_t>>
 t_vec reorder(const t_vec& vec, const t_perm& perm)
 {
-	t_vec vec_new;
-	vec_new.reserve(vec.size());
+	t_vec vec_new = vec;
 
 	for(decltype(vec.size()) i = 0; i < vec.size(); ++i)
-		vec_new.push_back(vec[perm[i]]);
+		vec_new[i] = vec[perm[i]];
 
 	return vec_new;
 }
@@ -246,15 +245,16 @@ template<class t_vec, class t_func, class t_perm = std::vector<std::size_t>>
 t_vec reorder(const t_func& get_elem_ptr, std::size_t N, const t_perm& perm)
 {
 	using t_elem = typename t_vec::value_type;
-
 	t_vec vec_new;
-	vec_new.reserve(N);
+	vec_new.resize(N);
 
 	for(std::size_t i = 0; i < N; ++i)
 	{
 		const t_elem* elem = get_elem_ptr(perm[i]);
 		if(elem)
-			vec_new.push_back(*elem);
+			vec_new[i] = *elem;
+		else
+			vec_new[i] = t_elem{};
 	}
 
 	return vec_new;
