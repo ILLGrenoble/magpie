@@ -224,6 +224,7 @@ public:
 	const ExternalField& GetExternalField() const;
 	const t_vec3_real& GetRotationAxis() const;
 	const t_vec3_real& GetOrderingWavevector() const;
+	std::array<bool, 3> GetCalcHamiltonian() const;
 
 	t_real GetTemperature() const;
 	t_real GetBoseCutoffEnergy() const;
@@ -533,13 +534,13 @@ public:
 	  const t_vec3_real& Q_start, t_real delta = 1e-6,
 	  const std::vector<t_size>* perm = nullptr) const;
 
-	std::tuple<std::vector<t_cplx>, SofQE, t_vec /*chern_partial*/> CalcBerryCurvatures(
+	std::tuple<t_vec, SofQE, t_vec /*chern_partial*/> CalcBerryCurvatures(
 	  const t_vec3_real& Q_start, const t_vec3_real& Q_step1, const t_vec3_real& Q_step2,
 		const std::vector<t_size>* perm = nullptr) const;
 
 	t_vec CalcChernNumbers(
 		const t_vec3_real& Q_start, const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2,
-		t_size grid_x = 64, t_size grid_y = 64) const;
+		t_size grid_x = 64, t_size grid_y = 64, std::vector<t_size> *groups = nullptr) const;
 	// --------------------------------------------------------------------
 
 

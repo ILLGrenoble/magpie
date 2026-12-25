@@ -85,8 +85,8 @@ TopologyDlg::TopologyDlg(QWidget *parent, QSettings *sett)
 	maingrid->addWidget(btnbox, 1, 3, 1, 1);
 
 	// tab panels
-	m_tabs->addTab(CreateBerryCurvaturePanel(), "Berry Curvature");
 	m_tabs->addTab(CreateBerryCurvatureMapPanel(), "Berry Curvature Map");
+	m_tabs->addTab(CreateBerryCurvaturePanel(), "Berry Curvature Line");
 
 	// restore settings
 	if(m_sett)
@@ -720,6 +720,7 @@ void TopologyDlg::CalculateBerryCurvature()
 	m_data_bc.clear();
 	m_data_bc.reserve(Q_count);
 
+	// TODO
 	//t_vec3_real Q_step1 = tl2::create<t_vec3_real>({ 1./t_real(Q_count), 0., 0. });
 	t_vec3_real Q_step2 = tl2::create<t_vec3_real>({ t_real(0), t_real(1)/t_real(Q_count), t_real(0) });
 

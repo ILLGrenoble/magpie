@@ -57,7 +57,7 @@ struct BerryCurvatureData
 
 	std::vector<t_real> energies{};    // E
 	std::vector<t_real> weights{};     // S_perp
-	std::vector<t_cplx> curvatures{};  // B
+	t_vec curvatures{};                // B
 };
 
 
@@ -180,10 +180,11 @@ private:
 
 	// ------------------------------------------------------------------------
 	// berry curvature map tab
-	std::vector<std::vector<t_cplx>> m_data_bcm{};  // data map
+	std::vector<t_vec> m_data_bcm{};      // curvature data map
 	t_vec3_real m_Q_cursor_bcm{};         // current coordinate at cursor
 	t_vec m_flux_bcm{};                   // berry flux
 	t_vec m_chern_bcm{};                  // chern numbers
+	std::vector<std::size_t> m_chern_groups_bcm{};  // chern number groups
 	t_real m_min_bcm{}, m_max_bcm{};      // minimum and maximum berry curvature
 	std::size_t m_num_bz_bcm{};           // number of brillouin zones in region
 

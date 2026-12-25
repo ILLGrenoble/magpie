@@ -213,9 +213,15 @@ MAGDYN_INST::CalcEnergies(const t_vec3_real& Q_rlu, bool only_energies) const
 		// merge energies and weights
 		S.E_and_S.reserve(S.E_and_S.size() + S_p.E_and_S.size() + S_m.E_and_S.size());
 		for(EnergyAndWeight& EandW : S_p.E_and_S)
+		{
+			EandW.ordering_sign = 1;
 			S.E_and_S.emplace_back(std::move(EandW));
+		}
 		for(EnergyAndWeight& EandW : S_m.E_and_S)
+		{
+			EandW.ordering_sign = -1;
 			S.E_and_S.emplace_back(std::move(EandW));
+		}
 
 		SortByEnergies(S);
 	}

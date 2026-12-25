@@ -302,11 +302,12 @@ void Dispersion3DDlg::Calculate()
 				Q_idx_1, Q_idx_2, Q_origin, Q_dir_1, Q_dir_2, m_Q_count_1, m_Q_count_2);
 			auto Es_and_S = dyn.CalcEnergies(Q, !use_weights || use_berry).E_and_S;
 
-			std::vector<t_cplx> curvs;
+			t_vec curvs;
 			typename t_magdyn::SofQE _S;
 			bool S_already_calculated = false;  // CalcBerryCurvature also calculates the weights
 			if(use_berry)
 			{
+				// TODO: the plotter numbers bands by energy but the berry curvature calculator tracks band crossings
 				std::tie(curvs, _S, std::ignore) = dyn.CalcBerryCurvatures(
 					Q, Q_dir_1 / t_real(m_Q_count_1), Q_dir_2 / t_real(m_Q_count_2));
 				S_already_calculated = true;

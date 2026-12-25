@@ -205,6 +205,7 @@ struct t_EnergyAndWeight
 	t_real weight_pol_perp{};
 
 	t_size degeneracy{1};        // degeneracy counter
+	int ordering_sign{0};        // incommensurate branch sign, (-1, 0, 1)
 };
 
 

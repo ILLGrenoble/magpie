@@ -34,6 +34,7 @@ namespace asio = boost::asio;
 #include <iomanip>
 #include <cstdlib>
 #include <limits>
+#include <ranges>
 
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QMessageBox>
@@ -392,12 +393,21 @@ std::tuple<t_vec3_real, t_vec3_real, t_vec3_real> TopologyDlg::GetMapQVectors() 
 template<class t_vec3_real>
 static t_vec3_real get_map_Q_from_indices(std::size_t idx1, std::size_t idx2,
 	const t_vec3_real& Q_origin, const t_vec3_real& Q_dir_1, const t_vec3_real& Q_dir_2,
-	std::size_t Q_count_1, std::size_t Q_count_2)
+	std::size_t Q_count_1, std::size_t Q_count_2, bool centre = true)
 {
 	t_vec3_real Q_step_1 = Q_dir_1 / t_real(Q_count_1 /*- 1*/);
 	t_vec3_real Q_step_2 = Q_dir_2 / t_real(Q_count_2 /*- 1*/);
 
-	return Q_origin + Q_step_1*t_real(idx1) + Q_step_2*t_real(idx2);
+	t_real idx1_real = t_real(idx1);
+	t_real idx2_real = t_real(idx2);
+
+	if(centre)
+	{
+		idx1_real += t_real(0.5);
+		idx2_real += t_real(0.5);
+	}
+
+	return Q_origin + Q_step_1*idx1_real + Q_step_2*idx2_real;
 }
 
 
@@ -496,6 +506,7 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 	m_data_bcm.resize(Q_count_1*Q_count_2);
 	m_flux_bcm = tl2::zero<t_vec>(expected_bands);
 	m_chern_bcm = tl2::zero<t_vec>(expected_bands);
+	m_chern_groups_bcm.clear();
 
 	auto [Q_origin, Q_dir_1, Q_dir_2] = GetMapQVectors();
 	t_vec3_real Q_step_1 = Q_dir_1 / t_real(Q_count_1 /*- 1*/);
@@ -579,7 +590,8 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 		// calculate chern numbers for the magnon bands
 		m_chern_bcm = dyn.CalcChernNumbers(
 			Q_origin, Q_dir_1, Q_dir_2,  // path
-			Q_count_1, Q_count_2);       // dims
+			Q_count_1, Q_count_2,        // dims
+			&m_chern_groups_bcm);
 	}
 
 	stopwatch.stop();
@@ -695,7 +707,7 @@ void TopologyDlg::PlotBerryCurvatureMap()
 				break;
 			}
 
-			const std::vector<t_cplx>& curvature = m_data_bcm[data_idx];
+			const t_vec& curvature = m_data_bcm[data_idx];
 			t_real data = 0.;
 			if(band < curvature.size())
 				data = show_imag ? curvature[band].imag() : curvature[band].real();
@@ -806,7 +818,7 @@ void TopologyDlg::SaveBerryCurvatureMapData()
 				break;
 			}
 
-			const std::vector<t_cplx>& curvature = m_data_bcm[data_idx];
+			const t_vec& curvature = m_data_bcm[data_idx];
 			t_real data = 0.;
 			if(band < curvature.size())
 				data = show_imag ? curvature[band].imag() : curvature[band].real();
@@ -887,7 +899,21 @@ void TopologyDlg::BerryCurvatureMapPlotMouseMove(QMouseEvent* evt)
 	if(chern && m_num_bz_bcm)
 	{
 		t_real ch = *chern / t_real(m_num_bz_bcm);
-		status += QString(" Chern = %1.").arg(ch, 0, 'g', g_prec_gui);
+		status += QString(" Chern = %1").arg(ch, 0, 'g', g_prec_gui);
+
+		if(band < m_chern_groups_bcm.size())
+		{
+			auto [ group_beg, group_end ] = std::equal_range(
+				m_chern_groups_bcm.begin(), m_chern_groups_bcm.end(), m_chern_groups_bcm[band]);
+			if(std::ranges::distance(group_beg, group_end) > 1)
+			{
+				status += QString(" (Bands %1 to %2)")
+					.arg(group_beg - m_chern_groups_bcm.begin() + 1)
+					.arg(group_end - m_chern_groups_bcm.begin());
+			}
+		}
+
+		status += ".";
 	}
 
 	m_status->setText(status);

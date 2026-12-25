@@ -101,14 +101,13 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(test_magdyn_fm, t_real, t_types_real)
 	const t_real delta_int = 2e-2;
 	t_size dim1 = 0, dim2 = 1;
 	std::vector<t_size> *perm = nullptr;
-	auto evec_func = magdyn::get_evecmat_func<t_mat, t_vec, t_vec3_real, t_magdyn>(&magdyn, perm);
+	auto evec_func = magdyn::get_evecmat_func<t_mat, t_vec, t_vec3_real, t_magdyn>(&magdyn, perm, true);
 
-	std::vector<t_cplx> curvs2 = std::get<0>(
+	t_vec curvs2 = std::get<0>(
 		magdyn::berry_curvatures<
 			t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
 				evec_func, Q, Q_dir1, Q_dir2,
-				diff_eps, delta_int, eps,
-				dim1, dim2, true));
+				diff_eps, delta_int, dim1, dim2, true, eps, &magdyn.GetCrystalBTrafo()));
 	for(t_cplx& curv : curvs2)
 	{
 		BOOST_TEST(tl2::equals<t_real>(curv.imag(), 0., eps));

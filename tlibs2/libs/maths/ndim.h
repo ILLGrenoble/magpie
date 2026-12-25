@@ -349,6 +349,26 @@ requires is_basic_vec<t_vec>
 
 
 /**
+ * vector with an initial value
+ */
+template<class t_vec, class t_val = typename t_vec::value_type>
+t_vec create_init(std::size_t N, const t_val& val)
+requires is_basic_vec<t_vec>
+{
+	using size_t = decltype(t_vec{}.size());
+
+	t_vec vec;
+	if constexpr(is_dyn_vec<t_vec>)
+		vec = t_vec(N);
+
+	for(size_t i = 0; i < size_t(N); ++i)
+		vec[i] = val;
+
+	return vec;
+}
+
+
+/**
  * is vec a zero vector?
  */
 template<class t_vec, class t_scalar = typename t_vec::value_type>
@@ -1035,7 +1055,7 @@ requires is_basic_mat<t_mat>
 
 
 /**
- * create vector from initializer_list
+ * create a vector from initializer_list
  */
 template<class t_vec, template<class...> class t_cont = std::initializer_list>
 t_vec create(const t_cont<typename t_vec::value_type>& lst)

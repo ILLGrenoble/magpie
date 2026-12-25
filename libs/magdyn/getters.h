@@ -278,6 +278,13 @@ MAGDYN_TEMPL const typename MAGDYN_INST::t_vec3_real& MAGDYN_INST::GetOrderingWa
 }
 
 
+MAGDYN_TEMPL
+std::array<bool, 3> MAGDYN_INST::GetCalcHamiltonian() const
+{
+	return std::array<bool, 3>{ m_calc_H, m_calc_Hp, m_calc_Hm };
+}
+
+
 /**
  * get the number of times the term distances correspond to a full helix rotation?
  */

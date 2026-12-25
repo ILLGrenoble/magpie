@@ -43,6 +43,7 @@
 #include "tlibs2/libs/algos.h"
 
 #include "magdyn.h"
+#include <limits>
 
 
 
@@ -51,29 +52,8 @@ namespace magdyn {
 // --------------------------------------------------------------------
 // helper functions
 // --------------------------------------------------------------------
-/**
- * band eigenvector inner product
- * @see equ. 2 in (Nakamura 2024)
- * @see (Fukui 2005)
- */
-template<class t_vec, class t_cplx = typename t_vec::value_type,
-	class t_real = typename t_cplx::value_type>
-t_cplx berry_dot(const t_vec& v1, const t_vec& v2, bool commutator = true,
-	t_real eps = std::numeric_limits<t_real>::epsilon())
-#ifndef SWIG  // TODO: remove this as soon as swig understands concepts
-requires tl2::is_vec<t_vec>
-#endif
-{
-	t_cplx s = commutator
-		? tl2::inner(v1, mult_comm<t_vec>(v2))
-		: tl2::inner(v1, v2);
-
-	t_real len = std::abs(s);
-	if(len > eps)
-		s /= len;
-
-	return s;
-}
+template<class t_cplx, class t_real = typename t_cplx::value_type>
+constexpr const t_cplx g_invalid = t_cplx{ std::numeric_limits<t_real>::quiet_NaN(), std::numeric_limits<t_real>::quiet_NaN() };
 
 
 
@@ -104,6 +84,49 @@ t_size count_degeneracy(const t_S& S, t_size band_beg, t_size band_end,
 
 
 /**
+ * count the degeneracies of the bands
+ */
+template<class t_size = std::size_t>
+std::vector<t_size> get_degen_sizes(const std::vector<bool>& degen_pairs)
+{
+	std::vector<t_size> sizes(degen_pairs.size(), 0);
+	for(t_size band = 0; band < degen_pairs.size();)
+	{
+		t_size num_degen = 1;
+		while(band + num_degen < degen_pairs.size() && degen_pairs[band + num_degen - 1])
+			++num_degen;
+
+		sizes[band] = num_degen;
+		band += num_degen;
+	}
+
+	return sizes;
+};
+
+
+
+/**
+ * band eigenstate matrix  product
+ * @see equ. 2 in (Nakamura 2024)
+ * @see (Fukui 2005)
+ * @see (Naidu 2011)
+ */
+template<class t_mat>
+t_mat berry_dot(const t_mat& mat1, const t_mat& mat2, bool commutator = true)
+#ifndef SWIG  // TODO: remove this as soon as swig understands concepts
+requires tl2::is_mat<t_mat>
+#endif
+{
+	t_mat S = commutator
+	  ? tl2::herm(mat1) * mult_comm<t_mat>(mat2)
+		: tl2::herm(mat1) * mat2;
+
+	return S;
+}
+
+
+
+/**
  * band eigenvector inner product with grouped magnon bands
  * @see equ. 2 in (Nakamura 2024)
  * @see (Fukui 2005)
@@ -111,7 +134,8 @@ t_size count_degeneracy(const t_S& S, t_size band_beg, t_size band_end,
  */
 template<class t_size, class t_vec, class t_mat,
 	class t_cplx = typename t_mat::value_type, class t_real = typename t_cplx::value_type>
-t_cplx berry_dot_grouped(const t_mat& vecs1, const t_mat& vecs2, bool commutator = true,
+std::pair<t_cplx, bool> berry_dot(
+  const t_mat& vecs1, const t_mat& vecs2, bool commutator = true,
   t_real eps = std::numeric_limits<t_real>::epsilon(),
 	t_size group_beg = 0, t_size group_len = 1)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
@@ -120,16 +144,42 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
 {
 	t_mat mat1 = tl2::submat(vecs1, 0, group_beg, vecs1.size1(), group_len);
 	t_mat mat2 = tl2::submat(vecs2, 0, group_beg, vecs2.size1(), group_len);
-	t_mat S = commutator
-	  ? tl2::herm(mat1) * mult_comm<t_mat>(mat2)
-		: tl2::herm(mat1) * mat2;
+	t_mat S = berry_dot<t_mat>(mat1, mat2, commutator);
 
+	bool valid = true;
 	t_cplx val = tl2::det<t_mat>(S);
 	t_real len = std::abs(val);
-	if(len > eps)
+	if(len > eps && !std::isnan(len) && !std::isinf(len))
 		val /= len;
+	else
+		valid = false;
 
-	return val;
+	return std::make_pair(val, valid);
+}
+
+
+
+/**
+ * berry dot over a loop
+ * @see equs. 3a & 3b in (Nakamura 2024)
+ * @see (Fukui 2005)
+ */
+template<class t_size, class t_vec, class t_mat,
+	class t_cplx = typename t_mat::value_type, class t_real = typename t_cplx::value_type>
+std::pair<t_cplx, bool> berry_loop(
+	const std::array<const t_mat*, 4>& loop /* 00, 01, 10, 11*/,
+	bool commutator = true, t_real eps = std::numeric_limits<t_real>::epsilon(),
+	t_size group_beg = 0, t_size group_len = 1)
+#ifndef SWIG  // TODO: remove this as soon as swig understands concepts
+requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
+#endif
+{
+	auto [ dot0, dot0_ok ] = berry_dot<t_size, t_vec>(*loop[0], *loop[2], commutator, eps, group_beg, group_len);
+	auto [ dot1, dot1_ok ] = berry_dot<t_size, t_vec>(*loop[2], *loop[3], commutator, eps, group_beg, group_len);
+	auto [ dot2, dot2_ok ] = berry_dot<t_size, t_vec>(*loop[3], *loop[1], commutator, eps, group_beg, group_len);
+	auto [ dot3, dot3_ok ] = berry_dot<t_size, t_vec>(*loop[1], *loop[0], commutator, eps, group_beg, group_len);
+
+	return std::make_pair(-std::arg(dot0 * dot1 * dot2 * dot3), dot0_ok && dot1_ok && dot2_ok && dot3_ok);
 }
 
 
@@ -139,7 +189,8 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
  */
 template<class t_mat, class t_vec, class t_vec_real, class t_magdyn, class t_perm>
 std::function<std::tuple<t_mat, typename t_magdyn::SofQE>(const t_vec_real& Q, bool)>
-get_evecmat_func(const t_magdyn *magdyn, const t_perm *perm = nullptr, bool use_site_phases = false)
+get_evecmat_func(const t_magdyn *magdyn, const t_perm *perm = nullptr, bool use_site_phases = false,
+	std::optional<int> ord_sign = std::nullopt)
 {
 	using t_cplx = typename t_magdyn::t_cplx_;
 	using t_real = typename t_magdyn::t_real_;
@@ -148,37 +199,50 @@ get_evecmat_func(const t_magdyn *magdyn, const t_perm *perm = nullptr, bool use_
 	constexpr const t_cplx imag(0., 1.);
 	constexpr const t_real twopi = t_real(2) * tl2::pi<t_real>;
 
-	return [magdyn, perm, imag, twopi, use_site_phases](const t_vec_real& Q, bool commutator)
+	return [magdyn, perm, imag, twopi, use_site_phases, ord_sign](const t_vec_real& Q, bool commutator)
 		-> std::tuple<t_mat, typename t_magdyn::SofQE>
 	{
-		typename t_magdyn::SofQE S = magdyn->CalcEnergies(Q, false);
-
-		const t_mat& evec_mat = commutator ? S.evec_mat_comm : S.evec_mat;
-		//t_mat M = evec_mat;  // incommensurate parts not considered in evec_mat
-
-		t_mat M = tl2::create<t_mat>(evec_mat.size1(), S.E_and_S.size());
-		for(std::size_t E_idx = 0; E_idx < S.E_and_S.size(); ++E_idx)
+		typename t_magdyn::SofQE S;
+		if(ord_sign)
 		{
-			const auto& E_and_S = S.E_and_S[E_idx];
-			set_col<t_mat, t_vec>(M, commutator ? E_and_S.state_comm : E_and_S.state, E_idx);
+			t_vec_real Q_ord = Q + magdyn->GetOrderingWavevector() * t_real(*ord_sign);
+			S = magdyn->CalcEnergiesFromHamiltonian(magdyn->CalcHamiltonian(Q_ord), Q_ord, false, &Q);
+		}
+		else
+		{
+			S = magdyn->CalcEnergies(Q, false);
 		}
 
+		const std::size_t N = magdyn->GetMagneticSitesCount();
+		const std::size_t num_ord = (magdyn->IsIncommensurate() && !ord_sign) ? 3 : 1;
+
+		t_vec site_phases = tl2::create_init<t_vec>(N, t_real(1));
 		if(use_site_phases)
 		{
-			const std::size_t N = magdyn->GetMagneticSitesCount();
 			const t_real phase_sign = magdyn->GetPhaseSign();
 
 			for(std::size_t site_idx = 0; site_idx < N; ++site_idx)
 			{
 				const MagneticSite& s = magdyn->GetMagneticSite(site_idx);
-				t_cplx site_phase = std::exp(-phase_sign * imag * twopi *
-					tl2::inner<t_vec_real>(s.pos_calc, S.Q_central_rlu));
+				site_phases[site_idx] = std::exp(-phase_sign * imag * twopi *
+					tl2::inner<t_vec_real>(s.pos_calc, Q));
+			}
+		}
 
-				for(std::size_t col_idx = 0; col_idx < M.size2(); ++col_idx)
-				{
-					M(    site_idx, col_idx) *= site_phase;
-					M(N + site_idx, col_idx) *= site_phase;
-				}
+		t_mat M = tl2::zero<t_mat>(2*N * num_ord, S.E_and_S.size());
+		for(std::size_t E_idx = 0; E_idx < S.E_and_S.size(); ++E_idx)
+		{
+			const t_vec& state = commutator ? S.E_and_S[E_idx].state_comm : S.E_and_S[E_idx].state;
+			if(state.size() != 2*N)
+				continue;
+
+			std::size_t ord_idx = 0;
+			if(num_ord > 1)
+				ord_idx = S.E_and_S[E_idx].ordering_sign < 0 ? 2 : (S.E_and_S[E_idx].ordering_sign > 0 ? 1 : 0);
+			for(std::size_t site_idx = 0; site_idx < N; ++site_idx)
+			{
+				M(            ord_idx*N + site_idx, E_idx) = state[site_idx] * site_phases[site_idx];
+				M(num_ord*N + ord_idx*N + site_idx, E_idx) = state[N + site_idx] * site_phases[site_idx];
 			}
 		}
 
@@ -290,14 +354,14 @@ template<class t_vec, class t_vec_real,
 	typename t_cplx = typename t_vec::value_type,
 	typename t_real = typename t_cplx::value_type,
 	typename t_size = std::size_t>
-std::tuple<std::vector<t_cplx>, t_S, t_vec> berry_curvatures(
+std::tuple<t_vec, t_S, t_vec> berry_curvatures(
 	const std::function<std::tuple<t_mat, t_S>(
 	const t_vec_real& Q, bool)>& get_evecs,
 	const t_vec_real& Q, const t_vec_real& Q_step1, const t_vec_real& Q_step2,
 	t_real delta_diff = 1e-6, t_real delta_int = 1e-2,
+	t_size dim1 = 0, t_size dim2 = 1, bool commutator = true,
 	t_real eps = std::numeric_limits<t_real>::epsilon(),
-	t_size dim1 = 0, t_size dim2 = 1,
-	bool commutator = true, const t_mat33_real *xtalB = nullptr)
+	const t_mat33_real *xtalB = nullptr)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
 requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 #endif
@@ -308,8 +372,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	const auto [ evecs, S ] = get_evecs(Q, commutator);
 	t_size BANDS = evecs.size2();
 
-	std::vector<t_cplx> curvatures{};
-	curvatures.reserve(BANDS);
+	t_vec curvatures = tl2::zero<t_vec>(BANDS);
 	t_vec berry_flux = tl2::zero<t_vec>(BANDS);
 
 	t_vec_real _Q_step1 = Q_step1;
@@ -331,6 +394,8 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	t_real Q_area = xtalB
 		? tl2::norm(tl2::cross(*xtalB * Q_step1, *xtalB * Q_step2))
 		: tl2::norm(tl2::cross(Q_step1, Q_step2));
+	if(tl2::equals_0(Q_area, eps*eps))
+		return std::make_tuple(t_vec{}, S, berry_flux);
 
 	std::vector<t_vec> connections =
 		std::get<0>(berry_connections<t_vec, t_vec_real, t_mat, t_S, t_cplx, t_real, t_size>(
@@ -351,7 +416,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		t_cplx curv = (curv1 - curv2);
 
 		berry_flux[band] = curv * delta_int * delta_int;
-		curvatures.emplace_back(berry_flux[band] / Q_area);
+		curvatures[band] = curv / Q_area;
 	}
 
 	berry_flux /= t_real(2) * tl2::pi<t_real>;
@@ -394,11 +459,11 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	{
 		t_vec_real Q = Q_start + Q_step1*t_real(i) + Q_step2*t_real(j);
 
-		std::vector<t_cplx> curvs = std::get<0>(berry_curvatures<
+		t_vec curvs = std::get<0>(berry_curvatures<
 			t_vec, t_vec_real, t_mat, t_mat33_real, t_S, t_cplx, t_real, t_size>(
 				get_evecs, Q, Q_step1, Q_step2,
-				delta_diff, delta_int, eps,
-				dim1, dim2, commutator));
+				delta_diff, delta_int, dim1, dim2,
+				commutator, eps));
 
 		// initialise by resetting chern numbers to zeros
 		if(!chern_nums.size())
@@ -406,7 +471,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 
 		// numerically integrate the brillouin zone area for each band
 		for(t_size band = 0; band < curvs.size(); ++band)
-			chern_nums[band] += curvs[band] * delta_int * delta_int;
+			chern_nums[band] += curvs[band] * std::pow(delta_int, t_real(4));
 	}
 
 	chern_nums /= t_real(2) * tl2::pi<t_real>;
@@ -433,7 +498,7 @@ template<class t_vec, class t_vec_real,
 	typename t_cplx = typename t_vec::value_type,
 	typename t_real = typename t_cplx::value_type,
 	typename t_size = std::size_t>
-std::tuple<std::vector<t_cplx>, t_S, t_vec> berry_curvatures_fhs(
+std::tuple<t_vec, t_S, t_vec> berry_curvatures_fhs(
 	const std::function<std::tuple<t_mat, t_S>(
 	const t_vec_real& Q, bool)>& get_evecs,
 	const t_vec_real& Q, const t_vec_real& Q_step1, const t_vec_real& Q_step2,
@@ -450,87 +515,115 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	const auto [ evecs, S ] = get_evecs(Q, commutator);
 	t_size BANDS = evecs.size2();
 
-	std::vector<t_cplx> curvatures{};
-	curvatures.reserve(BANDS);
+	t_vec curvatures = tl2::zero<t_vec>(BANDS);
 	t_vec berry_flux = tl2::zero<t_vec>(BANDS);
 
 	if(BANDS == 0)
 		return std::make_tuple(curvatures, S, t_vec{});
 
-	//const t_vec_real& Q00 = Q;
-	//t_vec_real Q00 = Q - 0.5*Q_step1 - 0.5*Q_step2;
-	t_vec_real Q01 = Q + Q_step2;
-	t_vec_real Q10 = Q + Q_step1;
-	t_vec_real Q11 = Q + Q_step1 + Q_step2;
-
 	t_real Q_area = xtalB
 		? tl2::norm(tl2::cross(*xtalB * Q_step1, *xtalB * Q_step2))
 		: tl2::norm(tl2::cross(Q_step1, Q_step2));
+	if(tl2::equals_0(Q_area, eps*eps))
+		return std::make_tuple(t_vec{}, S, berry_flux);
 
-	const t_mat& evecs00 = evecs;
-	const t_S& S00 = S;
-	//const auto [ evecs00, S00 ] = get_evecs(Q00, commutator);
-	const auto [ evecs01, S01 ] = get_evecs(Q01, commutator);
-	const auto [ evecs10, S10 ] = get_evecs(Q10, commutator);
-	const auto [ evecs11, S11 ] = get_evecs(Q11, commutator);
+	t_vec_real Q00 = Q - Q_step1*t_real(0.5) - Q_step2*t_real(0.5);
+	t_vec_real Q01 = Q00 + Q_step2;
+	t_vec_real Q10 = Q00 + Q_step1;
+	t_vec_real Q11 = Q00 + Q_step1 + Q_step2;
 
-	if(evecs00.size2() != evecs01.size2()
-	   || evecs00.size2() != evecs10.size2()
-	   || evecs00.size2() != evecs11.size2())
-	{
+	auto [ evecs00, S00 ] = get_evecs(Q00, commutator);
+	auto [ evecs01, S01 ] = get_evecs(Q01, commutator);
+	auto [ evecs10, S10 ] = get_evecs(Q10, commutator);
+	auto [ evecs11, S11 ] = get_evecs(Q11, commutator);
+
+	if(evecs00.size2() != BANDS || evecs01.size2() != BANDS || evecs10.size2() != BANDS || evecs11.size2() != BANDS)
 		return std::make_tuple(curvatures, S, t_vec{});
-	}
+
+	std::array<const t_mat*, 4> loop { &evecs00, &evecs01, &evecs10, &evecs11 };
 
 	// determine maximum band degeneracies
 	// TODO: determine for entire band, not for each grid point separately
 	std::vector<bool> degen_pairs(BANDS, false);
-	for(const t_S* S : { &S00, &S01, &S10, &S11 })
+	for(const t_S* cur_S : std::array<const t_S*, 5>{ &S, &S00, &S01, &S10, &S11 })
 	{
-		if(S->E_and_S.size() != BANDS)
+		if(cur_S->E_and_S.size() != BANDS)
 			continue;
 
 		for(t_size band = 0; band < BANDS - 1; ++band)
-			degen_pairs[band] = degen_pairs[band] || (count_degeneracy(*S, band, band + 2, eps) > 1);
+			degen_pairs[band] = degen_pairs[band] || (count_degeneracy(*cur_S, band, band + 2, eps) > 1);
 	}
 
-	std::vector<t_size> degen_bands(BANDS, 0);
-	for(t_size band = 0; band < BANDS;)
-	{
-		t_size num_degen_bands{};
-		for(num_degen_bands = 1; band + num_degen_bands < BANDS; ++num_degen_bands)
-			if(!degen_pairs[band + num_degen_bands - 1])
-				break;
+	std::vector<t_size> degen_bands = get_degen_sizes<t_size>(degen_pairs);
 
-		degen_bands[band] = num_degen_bands;
-		band += num_degen_bands;
+	// determine band crossings
+	std::vector<bool> crossing(BANDS, false);
+	for(t_size band = 0; band < BANDS; band += degen_bands[band])
+	{
+		// no crossing if berry loop is valid
+		if(berry_loop<t_size, t_vec>(loop, commutator, eps, band, degen_bands[band]).second)
+			continue;
+
+		for(t_size band2 = band; band2 < band + degen_bands[band]; ++band2)
+			crossing[band2] = true;
+	}
+
+	// found crossings
+	if(std::find(crossing.begin(), crossing.end(), true) != crossing.end())
+	{
+		for(const t_mat *loop_elem : loop)
+		{
+			t_mat vecs_new = *loop_elem;
+			std::vector<bool> used(BANDS, false);
+
+			t_mat dot = berry_dot<t_mat>(evecs, *loop_elem, commutator);
+			bool ok = true;
+			for(t_size band = 0; band < BANDS; ++band)
+			{
+				if(!crossing[band])
+					continue;
+
+				t_real best_dot = -std::numeric_limits<t_real>::max();
+				t_size best_band = BANDS;
+				for(t_size band2 = 0; band2 < BANDS; ++band2)
+				{
+					if(!crossing[band2] || used[band2])
+						continue;
+
+					t_real cur_dot = std::abs(dot(band, band2));
+					if(cur_dot <= best_dot)
+						continue;
+
+					best_dot = cur_dot;
+					best_band = band2;
+				}
+
+				if(best_band >= BANDS)
+				{
+					ok = false;
+					break;
+				}
+
+				used[best_band] = true;
+				tl2::set_col<t_mat, t_vec>(vecs_new, tl2::col<t_mat, t_vec>(*loop_elem, best_band), band);
+			}
+
+			if(ok)
+				*const_cast<t_mat*>(loop_elem) = vecs_new;
+		}  // loop
 	}
 
 	// see equs. 3a & 3b in (Nakamura 2024)
-	for(t_size band = 0; band < BANDS;)
+	for(t_size band = 0; band < BANDS; band += degen_bands[band])
 	{
-			/*t_vec v00 = tl2::col<t_mat, t_vec>(evecs00, band);
-			t_vec v01 = tl2::col<t_mat, t_vec>(evecs01, band);
-			t_vec v10 = tl2::col<t_mat, t_vec>(evecs10, band);
-			t_vec v11 = tl2::col<t_mat, t_vec>(evecs11, band);
+		auto [ angle, valid ] = berry_loop<t_size, t_vec>(loop, commutator, eps, band, degen_bands[band]);
+		t_cplx curv = valid ? angle : g_invalid<t_cplx>;
 
-			t_cplx curv = -std::arg(
-				berry_dot(v00, v10, commutator, eps) * berry_dot(v01, v00, commutator, eps) *
-				berry_dot(v11, v01, commutator, eps) * berry_dot(v10, v11, commutator, eps));*/
-
-			t_cplx curv = -std::arg(
-				berry_dot_grouped<t_size, t_vec>(evecs00, evecs10, commutator, eps, band, degen_bands[band]) *
-				berry_dot_grouped<t_size, t_vec>(evecs01, evecs00, commutator, eps, band, degen_bands[band]) *
-				berry_dot_grouped<t_size, t_vec>(evecs11, evecs01, commutator, eps, band, degen_bands[band]) *
-				berry_dot_grouped<t_size, t_vec>(evecs10, evecs11, commutator, eps, band, degen_bands[band])
-			);
-
-			for(t_size band2 = band; band2 < band + degen_bands[band]; ++band2)
-			{
-				berry_flux[band2] = curv /*/ t_real(num_degen_bands)*/;
-				curvatures.push_back(curv / Q_area /*/ t_real(num_degen_bands)*/);
-			}
-
-			band += degen_bands[band];
+		for(t_size band2 = band; band2 < band + degen_bands[band]; ++band2)
+		{
+			berry_flux[band2] = curv /*/ t_real(num_degen_bands)*/;
+			curvatures[band2] = (curv / Q_area /*/ t_real(num_degen_bands)*/);
+		}
 	}
 
 	berry_flux /= t_real(2) * tl2::pi<t_real>;
@@ -556,7 +649,7 @@ t_vec chern_numbers_fhs(
 	const t_vec_real& Q_start, const t_vec_real& Q_dir1, const t_vec_real& Q_dir2,
 	t_size grid_x = 64, t_size grid_y = 64,
 	t_real eps = std::numeric_limits<t_real>::epsilon(),
-	bool commutator = true)
+	bool commutator = true, std::vector<t_size> *groups = nullptr)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
 requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 #endif
@@ -564,94 +657,107 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	t_vec_real Q_step1 = Q_dir1 / t_real(grid_x /*- 1*/);
 	t_vec_real Q_step2 = Q_dir2 / t_real(grid_y /*- 1*/);
 
-	t_vec chern_nums{};
-
 	// create grid
-	std::vector<t_mat> grid(grid_x * grid_y);
-	std::vector<t_S> grid_S(grid_x * grid_y);
+	std::vector<t_mat> grid((grid_x + 1) * (grid_y + 1));
+	std::vector<t_S> grid_S((grid_x + 1) * (grid_y + 1));
 
-	for(t_size i = 0; i < grid_x; ++i)
-	for(t_size j = 0; j < grid_y; ++j)
+	t_size num_bands = 0;
+	std::vector<bool> degen_pairs;  // max. band degeneracies
+	for(t_size i = 0; i < grid_x + 1; ++i)
+	for(t_size j = 0; j < grid_y + 1; ++j)
 	{
 		t_vec_real Q = Q_start + Q_step1*t_real(i) + Q_step2*t_real(j);
-
 		auto [ evecs, S ] = get_evecs(Q, commutator);
-		grid[i*grid_y + j] = std::move(evecs);
-		grid_S[i*grid_y + j] = std::move(S);
+
+		if(i == 0 && j == 0)
+		{
+			num_bands = evecs.size2();
+			degen_pairs = std::vector<bool>(num_bands, false);
+		}
+		if(evecs.size2() != num_bands)
+			return t_vec{};
+
+		// determine max. band degeneracies
+		if(S.E_and_S.size() == num_bands)
+		{
+			for(t_size band = 0; band + 1 < num_bands; ++band)
+				degen_pairs[band] = degen_pairs[band] || (count_degeneracy(S, band, band + 2, eps) > 1);
+		}
+
+		grid[i*(grid_y + 1) + j] = std::move(evecs);
+		grid_S[i*(grid_y + 1) + j] = std::move(S);
 	}
 
-	// initialise by resetting chern numbers to zeros
-	const t_size num_bands = grid[0].size2();
+	if(num_bands == 0)
+		return t_vec{};
+
+	std::vector<t_size> degen_bands = get_degen_sizes<t_size>(degen_pairs);
+
+	t_vec chern_nums{};
 	if(!chern_nums.size())
 		chern_nums = tl2::zero<t_vec>(num_bands);
-	if(num_bands == 0)
-		return chern_nums;
+	if(groups)
+		*groups = std::vector<t_size>(num_bands, 0);
 
-	// determine maximum band degeneracies
-	std::vector<bool> degen_pairs(num_bands, false);
-	for(const t_S& S : grid_S)
+	// see equs. 3a & 3b in (Nakamura 2024)
+	for(t_size i0 = 0; i0 < grid_x; ++i0)
+	for(t_size j0 = 0; j0 < grid_y; ++j0)
 	{
-		if(S.E_and_S.size() != num_bands)
+		std::array<const t_mat*, 4> loop{
+			&grid[i0*(grid_y + 1) + j0],
+			&grid[i0*(grid_y + 1) + j0 + 1],
+			&grid[(i0 + 1)*(grid_y + 1) + j0],
+			&grid[(i0 + 1)*(grid_y + 1) + j0 + 1]
+		};
+
+		// bands fully separated?
+		bool full_sep = true;
+		for(t_size band = 0; band < num_bands && full_sep; band += degen_bands[band])
+		{
+			auto [ angle, valid ] = berry_loop<t_size, t_vec>(loop, commutator, eps, band, degen_bands[band]);
+			full_sep = valid && !tl2::equals<t_real>(std::abs(angle), tl2::pi<t_real>, eps);
+		}
+		if(full_sep)
 			continue;
 
-		for(t_size band = 0; band < num_bands - 1; ++band)
-			degen_pairs[band] = degen_pairs[band] || (count_degeneracy(S, band, band + 2, eps) > 1);
+		// gaps
+		for(t_size half : { t_size(0), num_bands / 2 })
+		for(t_size len = 1; len < num_bands / 2; ++len)
+		{
+			if(degen_pairs[half + len - 1])
+				continue;
+			auto [ angle, valid ] = berry_loop<t_size, t_vec>(loop, commutator, eps, half, len);
+			degen_pairs[half + len - 1] = !valid || tl2::equals<t_real>(std::abs(angle), tl2::pi<t_real>, eps);
+		}
 	}
 
-	std::vector<t_size> degen_bands(num_bands, 0);
-	for(t_size band = 0; band < num_bands;)
+	degen_bands = get_degen_sizes<t_size>(degen_pairs);
+	if(groups)
 	{
-		t_size num_degen_bands{};
-		for(num_degen_bands = 1; band + num_degen_bands < num_bands; ++num_degen_bands)
-			if(!degen_pairs[band + num_degen_bands - 1])
-				break;
-
-		degen_bands[band] = num_degen_bands;
-		band += num_degen_bands;
+		for(t_size band = 0; band < num_bands; band += degen_bands[band])
+			for(t_size band2 = band; band2 < band + degen_bands[band]; ++band2)
+				(*groups)[band2] = band;
 	}
 
 	// see equs. 3a & 3b in (Nakamura 2024)
 	for(t_size i0 = 0; i0 < grid_x; ++i0)
 	for(t_size j0 = 0; j0 < grid_y; ++j0)
 	{
-		const t_size i1 = (i0 + 1) % grid_x;
-		const t_size j1 = (j0 + 1) % grid_y;
+		std::array<const t_mat*, 4> loop{
+			&grid[i0*(grid_y + 1) + j0],
+			&grid[i0*(grid_y + 1) + j0 + 1],
+			&grid[(i0 + 1)*(grid_y + 1) + j0],
+			&grid[(i0 + 1)*(grid_y + 1) + j0 + 1]
+		};
 
-		const t_mat& m00 = grid[i0*grid_y + j0];
-		const t_mat& m01 = grid[i0*grid_y + j1];
-		const t_mat& m10 = grid[i1*grid_y + j0];
-		const t_mat& m11 = grid[i1*grid_y + j1];
-
-		if(m00.size2() != num_bands || m01.size2() != num_bands ||
-			 m10.size2() != num_bands || m11.size2() != num_bands)
+		// calculate chern numbers per group of magnon bands
+		for(t_size band = 0; band < num_bands; band += degen_bands[band])
 		{
-			// invalid
-			return t_vec{};
-		}
-
-		// calculate chern numbers per magnon band
-		for(t_size band = 0; band < num_bands;)
-		{
-			/*t_vec v00 = tl2::col<t_mat, t_vec>(grid[i0*grid_y + j0], band);
-			t_vec v01 = tl2::col<t_mat, t_vec>(grid[i0*grid_y + j1], band);
-			t_vec v10 = tl2::col<t_mat, t_vec>(grid[i1*grid_y + j0], band);
-			t_vec v11 = tl2::col<t_mat, t_vec>(grid[i1*grid_y + j1], band);
-
-			chern_nums[band] += -std::arg(
-				berry_dot(v00, v10, commutator, eps) * berry_dot(v01, v00, commutator, eps) *
-				berry_dot(v11, v01, commutator, eps) * berry_dot(v10, v11, commutator, eps));*/
-
-			t_cplx delta_chern = -std::arg(
-				berry_dot_grouped<t_size, t_vec>(m00, m10, commutator, eps, band, degen_bands[band]) *
-				berry_dot_grouped<t_size, t_vec>(m01, m00, commutator, eps, band, degen_bands[band]) *
-				berry_dot_grouped<t_size, t_vec>(m11, m01, commutator, eps, band, degen_bands[band]) *
-				berry_dot_grouped<t_size, t_vec>(m10, m11, commutator, eps, band, degen_bands[band])
-			);
+			auto [ angle, valid ] = berry_loop<t_size, t_vec>(loop, commutator, eps, band, degen_bands[band]);
+			t_cplx delta_chern = valid ? angle : g_invalid<t_cplx>;
 
 			for(t_size band2 = band; band2 < band + degen_bands[band]; ++band2)
 				chern_nums[band2] += delta_chern;
-
-			band += degen_bands[band];
 		}
 	}
 
@@ -683,9 +789,10 @@ MAGDYN_INST::CalcBerryConnections(const t_vec3_real& Q, t_real delta,
 	//SetUniteDegenerateEnergies(false);
 	if(m_unite_degenerate_energies)
 	{
-		MAGDYN_CERR_OPT << "Magdyn warning: "
-			<< "Merging of degeneracies should be disabled for topological calculations."
+		MAGDYN_CERR_OPT << "Magdyn error: "
+			<< "Merging of degeneracies has to be disabled for topological calculations."
 			<< std::endl;
+		return std::make_tuple(std::vector<t_vec>{}, MAGDYN_TYPE::SofQE{});
 	}
 
 	auto evec_func = get_evecmat_func<t_mat, t_vec, t_vec3_real>(this, perm, true);
@@ -700,7 +807,7 @@ MAGDYN_INST::CalcBerryConnections(const t_vec3_real& Q, t_real delta,
  * get the berry curvature for each magnon band
  */
 MAGDYN_TEMPL
-std::tuple<std::vector<t_cplx>, MAGDYN_TYPE::SofQE, t_vec>
+std::tuple<t_vec, MAGDYN_TYPE::SofQE, t_vec>
 MAGDYN_INST::CalcBerryCurvatures(
 	const t_vec3_real& Q, const t_vec3_real& Q_step1, const t_vec3_real& Q_step2,
 	const std::vector<t_size>* perm) const
@@ -711,32 +818,85 @@ MAGDYN_INST::CalcBerryCurvatures(
 	//SetUniteDegenerateEnergies(false);
 	if(m_unite_degenerate_energies)
 	{
-		MAGDYN_CERR_OPT << "Magdyn warning: "
-			<< "Merging of degeneracies should be disabled for topological calculations."
+		MAGDYN_CERR_OPT << "Magdyn error: "
+			<< "Merging of degeneracies has to be disabled for topological calculations."
 			<< std::endl;
+		return std::make_tuple(t_vec{}, MAGDYN_TYPE::SofQE{}, t_vec{});
 	}
 
-	auto evec_func = get_evecmat_func<t_mat, t_vec, t_vec3_real>(this, perm, true);
-
-	if constexpr(calc_method == 0)
+	auto calc = [this, &Q, &Q_step1, &Q_step2](const auto& evec_func)
 	{
-		const t_real delta_diff = 1e-6;
-		const t_real delta_int = 1e-2;
-		const t_size dim1 = 0, dim2 = 1;
+		if constexpr(calc_method == 0)
+		{
+			const t_real delta_diff = 1e-6, delta_int = 2e-2;
+			const t_size dim1 = 0, dim2 = 1;
 
-		return berry_curvatures<
-			t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
-				evec_func, Q, Q_step1, Q_step2,
-				delta_diff, delta_int, m_eps,
-				dim1, dim2, commutator, &m_xtalB);
-	}
-	else
+			return berry_curvatures<
+				t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
+					evec_func, Q, Q_step1, Q_step2,
+					delta_diff, delta_int, dim1, dim2,
+					commutator, m_eps, &m_xtalB);
+		}
+		else
+		{
+			return berry_curvatures_fhs<
+				t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
+					evec_func, Q, Q_step1, Q_step2,
+					commutator, m_eps, &m_xtalB);
+		}
+	};
+
+	// commensurate
+	if(!IsIncommensurate())
+		return calc(get_evecmat_func<t_mat, t_vec, t_vec3_real>(this, perm, true));
+
+	// incommensurate
+	SofQE S = CalcEnergies(Q, false);
+	const t_size num_bands = S.E_and_S.size();
+
+	t_vec ord_curv[3], ord_flux[3];
+	t_size num_expected = 0;
+	for(int ord_sign : { 0, 1, -1 })
 	{
-		return berry_curvatures_fhs<
-			t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
-				evec_func, Q, Q_step1, Q_step2,
-				commutator, m_eps, &m_xtalB);
+		t_size ord_idx = ord_sign < 0 ? 2 : (ord_sign > 0 ? 1 : 0);
+		if(!GetCalcHamiltonian()[ord_idx])
+			continue;
+
+		std::tie(ord_curv[ord_idx], std::ignore, ord_flux[ord_idx]) =
+			calc(get_evecmat_func<t_mat, t_vec, t_vec3_real>(
+				this, static_cast<const std::vector<t_size>*>(nullptr), true, ord_sign));
+
+		// invalid
+		if(ord_curv[ord_idx].size() != ord_flux[ord_idx].size())
+			return std::make_tuple(t_vec{}, S, t_vec{});
+		num_expected += ord_curv[ord_idx].size();
 	}
+
+	if(num_expected != num_bands)
+		return std::make_tuple(t_vec{}, S, t_vec{});
+
+	t_vec curv = tl2::zero<t_vec>(num_bands);
+	t_vec flux = tl2::zero<t_vec>(num_bands);
+	t_size ord_band[3] = { 0, 0, 0 };
+	for(t_size band = 0; band < num_bands; ++band)
+	{
+		t_size ord_idx = S.E_and_S[band].ordering_sign < 0 ? 2 : (S.E_and_S[band].ordering_sign > 0 ? 1 : 0);
+		if(ord_band[ord_idx] >= ord_curv[ord_idx].size())
+			return std::make_tuple(t_vec{}, S, t_vec{});
+
+		curv[band] = ord_curv[ord_idx][ord_band[ord_idx]];
+		flux[band] = ord_flux[ord_idx][ord_band[ord_idx]];
+		++ord_band[ord_idx];
+	}
+
+	if(perm)
+	{
+		curv = tl2::reorder(curv, *perm);
+		S.E_and_S = tl2::reorder(S.E_and_S, *perm);
+		flux = tl2::reorder(flux, *perm);
+	}
+
+	return std::make_tuple(curv, S, flux);
 }
 
 
@@ -748,7 +908,7 @@ MAGDYN_INST::CalcBerryCurvatures(
 MAGDYN_TEMPL
 t_vec MAGDYN_INST::CalcChernNumbers(
 	const t_vec3_real& Q_start, const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2,
-	t_size grid_x, t_size grid_y) const
+	t_size grid_x, t_size grid_y, std::vector<t_size> *groups) const
 {
 	constexpr const int calc_method = 1;
 	constexpr const bool commutator = true;
@@ -756,13 +916,14 @@ t_vec MAGDYN_INST::CalcChernNumbers(
 	//SetUniteDegenerateEnergies(false);
 	if(m_unite_degenerate_energies)
 	{
-		MAGDYN_CERR_OPT << "Magdyn warning: "
-			<< "Merging of degeneracies should be disabled for topological calculations."
+		MAGDYN_CERR_OPT << "Magdyn error: "
+			<< "Merging of degeneracies has to be disabled for topological calculations."
 			<< std::endl;
+		return t_vec{};
 	}
 
 	std::vector<t_size> *perm = nullptr;
-	auto evec_func = get_evecmat_func<t_mat, t_vec, t_vec3_real>(this, perm, false);
+	auto evec_func = get_evecmat_func<t_mat, t_vec, t_vec3_real>(this, perm, calc_method != 0);
 
 	if constexpr(calc_method == 0)
 	{
@@ -782,7 +943,7 @@ t_vec MAGDYN_INST::CalcChernNumbers(
 			t_cplx, t_real, t_size>(
 				evec_func, Q_start, Q_dir1, Q_dir2,
 				grid_x, grid_y,
-				m_eps, commutator);
+				m_eps, commutator, groups);
 	}
 }
 // --------------------------------------------------------------------
