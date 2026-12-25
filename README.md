@@ -9,8 +9,6 @@
   - A Python scripting interface (*Magpy*).
   - Several extension modules for [Takin](https://github.com/ILLGrenoble/takin).
 
-This application is entirely hand-crafted, **no AI** has been used in its development.
-
 
 ## Documentation
   - *Magpie* is documented [here](https://github.com/ILLGrenoble/magpie/wiki) and in the [Takin Wiki](https://github.com/ILLGrenoble/takin/wiki).
