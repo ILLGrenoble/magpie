@@ -16,5 +16,5 @@
 
 
 ## Papers
-  - *Magpie's* main paper (2026) can be found here: [10.1016/j.softx.2026.103321](https://doi.org/10.1016/j.softx.2026.103321).
+  - *Magpie's* main paper (2026) can be found here (please cite!): [10.1016/j.softx.2026.103321](https://doi.org/10.1016/j.softx.2026.103321).
   - *Magpie's* predecessor, the *Magdyn* module included in the *Takin* package, is described in the *Takin 2.5* paper (2023): [10.1016/j.softx.2023.101471](https://doi.org/10.1016/j.softx.2023.101471).
