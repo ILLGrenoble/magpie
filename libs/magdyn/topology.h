@@ -189,8 +189,8 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec>
  */
 template<class t_mat, class t_vec, class t_vec_real, class t_magdyn, class t_perm>
 std::function<std::tuple<t_mat, typename t_magdyn::SofQE>(const t_vec_real& Q, bool)>
-get_evecmat_func(const t_magdyn *magdyn, const t_perm *perm = nullptr, bool use_site_phases = false,
-	std::optional<int> ord_sign = std::nullopt)
+get_evecmat_func(const t_magdyn *magdyn, const t_perm *perm = nullptr,
+  bool use_site_phases = false, std::optional<int> ord_sign = std::nullopt)
 {
 	using t_cplx = typename t_magdyn::t_cplx_;
 	using t_real = typename t_magdyn::t_real_;
@@ -502,7 +502,7 @@ std::tuple<t_vec, t_S, t_vec> berry_curvatures_fhs(
 	const std::function<std::tuple<t_mat, t_S>(
 	const t_vec_real& Q, bool)>& get_evecs,
 	const t_vec_real& Q, const t_vec_real& Q_step1, const t_vec_real& Q_step2,
-	bool commutator = true,
+	bool centre_Q = true, bool commutator = true,
 	t_real eps = std::numeric_limits<t_real>::epsilon(),
 	const t_mat33_real *xtalB = nullptr)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
@@ -527,7 +527,9 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	if(tl2::equals_0(Q_area, eps*eps))
 		return std::make_tuple(tl2::create_init<t_vec>(BANDS, g_invalid<t_cplx>), S, berry_flux);
 
-	t_vec_real Q00 = Q - Q_step1*t_real(0.5) - Q_step2*t_real(0.5);
+	t_vec_real Q00 = Q;
+	if(centre_Q)
+		Q00 -= Q_step1*t_real(0.5) + Q_step2*t_real(0.5);
 	t_vec_real Q01 = Q00 + Q_step2;
 	t_vec_real Q10 = Q00 + Q_step1;
 	t_vec_real Q11 = Q00 + Q_step1 + Q_step2;
@@ -785,6 +787,7 @@ MAGDYN_INST::CalcBerryConnections(const t_vec3_real& Q, t_real delta,
 	const std::vector<t_size>* perm) const
 {
 	constexpr const bool commutator = true;
+	constexpr const bool use_site_phases = true;
 
 	//SetUniteDegenerateEnergies(false);
 	if(m_unite_degenerate_energies)
@@ -795,7 +798,7 @@ MAGDYN_INST::CalcBerryConnections(const t_vec3_real& Q, t_real delta,
 		return std::make_tuple(std::vector<t_vec>{}, MAGDYN_TYPE::SofQE{});
 	}
 
-	auto evec_func = get_evecmat_func<t_mat, t_vec, t_vec3_real>(this, perm, true);
+	auto evec_func = get_evecmat_func<t_mat, t_vec, t_vec3_real>(this, perm, use_site_phases);
 
 	return berry_connections<t_vec, t_vec3_real, t_mat, SofQE, t_cplx, t_real, t_size>(
 		evec_func, Q, delta, commutator);
@@ -814,6 +817,8 @@ MAGDYN_INST::CalcBerryCurvatures(
 {
 	constexpr const int calc_method = 1;
 	constexpr const bool commutator = true;
+	constexpr const bool use_site_phases = true;
+	constexpr const bool centre_Q = true;
 
 	//SetUniteDegenerateEnergies(false);
 	if(m_unite_degenerate_energies)
@@ -841,14 +846,14 @@ MAGDYN_INST::CalcBerryCurvatures(
 		{
 			return berry_curvatures_fhs<
 				t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
-					evec_func, Q, Q_step1, Q_step2,
+					evec_func, Q, Q_step1, Q_step2, centre_Q,
 					commutator, m_eps, &m_xtalB);
 		}
 	};
 
 	// commensurate
 	if(!IsIncommensurate())
-		return calc(get_evecmat_func<t_mat, t_vec, t_vec3_real>(this, perm, true));
+		return calc(get_evecmat_func<t_mat, t_vec, t_vec3_real>(this, perm, use_site_phases));
 
 	// incommensurate
 	SofQE S = CalcEnergies(Q, false);
@@ -864,7 +869,7 @@ MAGDYN_INST::CalcBerryCurvatures(
 
 		std::tie(ord_curv[ord_idx], std::ignore, ord_flux[ord_idx]) =
 			calc(get_evecmat_func<t_mat, t_vec, t_vec3_real>(
-				this, static_cast<const std::vector<t_size>*>(nullptr), true, ord_sign));
+				this, static_cast<const std::vector<t_size>*>(nullptr), use_site_phases, ord_sign));
 
 		// invalid
 		if(ord_curv[ord_idx].size() != ord_flux[ord_idx].size())
@@ -912,6 +917,7 @@ t_vec MAGDYN_INST::CalcChernNumbers(
 {
 	constexpr const int calc_method = 1;
 	constexpr const bool commutator = true;
+	constexpr const bool use_site_phases = (calc_method != 0);
 
 	//SetUniteDegenerateEnergies(false);
 	if(m_unite_degenerate_energies)
@@ -923,7 +929,7 @@ t_vec MAGDYN_INST::CalcChernNumbers(
 	}
 
 	std::vector<t_size> *perm = nullptr;
-	auto evec_func = get_evecmat_func<t_mat, t_vec, t_vec3_real>(this, perm, calc_method != 0);
+	auto evec_func = get_evecmat_func<t_mat, t_vec, t_vec3_real>(this, perm, use_site_phases);
 
 	if constexpr(calc_method == 0)
 	{

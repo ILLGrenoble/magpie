@@ -115,7 +115,7 @@ protected:
 
 	// helper functions
 	std::tuple<t_vec3_real, t_vec3_real, t_vec3_real> GetMapQVectors() const;
-	t_vec3_real GetMapQFromIndices(std::size_t idx1, std::size_t idx2) const;
+	t_vec3_real GetMapQFromIndices(std::size_t idx1, std::size_t idx2, bool centre_Q = true) const;
 	void MapQFromMainQ();
 
 	// plot functions
@@ -188,9 +188,10 @@ private:
 	t_real m_min_bcm{}, m_max_bcm{};      // minimum and maximum berry curvature
 	std::size_t m_num_bz_bcm{};           // number of brillouin zones in region
 
-	QCustomPlot *m_plot_bcm{};            // berry curvature plotter
-	QCPColorScale *m_plot_colour_bcm{};   // plot colour scale
-	QCPColorMap *m_plot_map_bcm{};        // plot colour map
+	QCustomPlot *m_plot_bcm{};                  // berry curvature plotter
+	QCPColorScale *m_plot_colour_bcm[2]{};      // plot colour scales
+	QCPColorMap *m_plot_map_bcm[2]{};           // plot colour maps
+	QCPLayoutGrid *m_plot_colour_layout_bcm{};  // ... and their grid
 
 	QDoubleSpinBox *m_Q_origin_bcm[3]{};  // Q start coordinate
 	QDoubleSpinBox *m_Q_dir1_bcm[3]{};    // Q direction vector 1

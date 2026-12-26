@@ -68,20 +68,57 @@ QWidget* TopologyDlg::CreateBerryCurvatureMapPanel()
 	m_plot_bcm->setSelectionRectMode(QCP::srmZoom);
 	m_plot_bcm->setSizePolicy(QSizePolicy{QSizePolicy::Expanding, QSizePolicy::Expanding});
 
-	m_plot_colour_bcm = new QCPColorScale(m_plot_bcm);
-	m_plot_colour_bcm->axis()->setScaleType(QCPAxis::stLinear);
-	m_plot_colour_bcm->axis()->setLabel("Berry Curvature B");
-	m_plot_colour_bcm->setRangeDrag(true);
-	m_plot_colour_bcm->setRangeZoom(true);
-	m_plot_colour_bcm->setType(QCPAxis::atRight);
-	m_plot_bcm->plotLayout()->addElement(0, 1, m_plot_colour_bcm);
+	m_plot_colour_layout_bcm = new QCPLayoutGrid();
+	QCPMarginGroup *margins = new QCPMarginGroup(m_plot_bcm);
 
-	m_plot_map_bcm = new QCPColorMap(m_plot_bcm->xAxis, m_plot_bcm->yAxis);
-	m_plot_map_bcm->setTightBoundary(true);
-	m_plot_map_bcm->setColorScale(m_plot_colour_bcm);
-	m_plot_map_bcm->setGradient(QCPColorGradient::gpHot);
-	m_plot_map_bcm->setInterpolate(true);
-	m_plot_map_bcm->setDataScaleType(QCPAxis::stLinear);
+	m_plot_bcm->plotLayout()->addElement(0, 1, m_plot_colour_layout_bcm);
+	m_plot_bcm->axisRect()->setMarginGroup(QCP::msTop | QCP::msBottom, margins);
+
+	QColor colourEmpty("#ffffff");
+	QColor colourInvalid("#aaaaaa");
+	QColor colourPositive("#990000");
+	QColor colourNegative("#000099");
+
+	for(int cb_idx : { 0, 1 })
+	{
+		m_plot_colour_bcm[cb_idx] = new QCPColorScale(m_plot_bcm);
+		m_plot_colour_bcm[cb_idx]->axis()->setScaleType(QCPAxis::stLinear);
+		m_plot_colour_bcm[cb_idx]->setRangeDrag(true);
+		m_plot_colour_bcm[cb_idx]->setRangeZoom(true);
+		m_plot_colour_bcm[cb_idx]->setType(QCPAxis::atRight);
+		m_plot_colour_bcm[cb_idx]->setMarginGroup(cb_idx == 0 ? QCP::msTop : QCP::msBottom, margins);
+		m_plot_colour_bcm[cb_idx]->axis()->axisRect()->setMarginGroup(QCP::msRight, margins);
+		m_plot_colour_layout_bcm->addElement(cb_idx, 0, m_plot_colour_bcm[cb_idx]);
+
+		m_plot_map_bcm[cb_idx] = new QCPColorMap(m_plot_bcm->xAxis, m_plot_bcm->yAxis);
+		m_plot_map_bcm[cb_idx]->setDataScaleType(QCPAxis::stLinear);
+		m_plot_map_bcm[cb_idx]->setTightBoundary(true);
+		m_plot_map_bcm[cb_idx]->setColorScale(m_plot_colour_bcm[cb_idx]);
+		m_plot_map_bcm[cb_idx]->setInterpolate(true);
+
+		QCPColorGradient grad;
+		grad.clearColorStops();
+		grad.setNanHandling(QCPColorGradient::nhNanColor);
+		grad.setNanColor(colourInvalid);
+		if(cb_idx == 0)
+		{
+			//grad = QCPColorGradient::gpHot;
+			grad.setColorStopAt(0., colourEmpty);
+			grad.setColorStopAt(1., colourPositive);
+
+			m_plot_colour_bcm[cb_idx]->axis()->setLabel("Pos. Berry Curvature B");
+		}
+		else
+		{
+			//grad = QCPColorGradient::gpCold;
+			grad.setColorStopAt(0., colourNegative);
+			grad.setColorStopAt(1., colourEmpty);
+			grad.setNanHandling(QCPColorGradient::nhTransparent);
+
+			m_plot_colour_bcm[cb_idx]->axis()->setLabel("Neg. Berry Curvature B");
+		}
+		m_plot_map_bcm[cb_idx]->setGradient(grad);
+	}
 
 	// context menu for plotter
 	m_menuPlot_bcm = new QMenu("Plotter", panel);
@@ -309,12 +346,19 @@ QWidget* TopologyDlg::CreateBerryCurvatureMapPanel()
 	});
 	connect(acUseLog, &QAction::toggled, [this](bool checked)
 	{
-		if(!m_plot_colour_bcm || !m_plot_bcm)
-			return;
+		for(int cb_idx : { 0, 1 })
+		{
+			QSharedPointer<QCPAxisTicker> ticker;
+			if(checked)
+				ticker.reset(new QCPAxisTickerLog());
+			else
+				ticker.reset(new QCPAxisTicker());
 
-		m_plot_colour_bcm->axis()->setScaleType(
-			checked ? QCPAxis::stLogarithmic : QCPAxis::stLinear);
-		m_plot_bcm->replot();
+			m_plot_colour_bcm[cb_idx]->setDataScaleType(checked ? QCPAxis::stLogarithmic : QCPAxis::stLinear);
+			m_plot_colour_bcm[cb_idx]->axis()->setTicker(ticker);
+		}
+
+		RescaleBerryCurvatureMapColour();
 	});
 
 	m_B_filter_min_bcm->setEnabled(m_B_filter_min_enable_bcm->isChecked());
@@ -392,7 +436,7 @@ std::tuple<t_vec3_real, t_vec3_real, t_vec3_real> TopologyDlg::GetMapQVectors() 
 template<class t_vec3_real>
 static t_vec3_real get_map_Q_from_indices(std::size_t idx1, std::size_t idx2,
 	const t_vec3_real& Q_origin, const t_vec3_real& Q_dir_1, const t_vec3_real& Q_dir_2,
-	std::size_t Q_count_1, std::size_t Q_count_2, bool centre = true)
+	std::size_t Q_count_1, std::size_t Q_count_2, bool centre_Q = true)
 {
 	t_vec3_real Q_step_1 = Q_dir_1 / t_real(Q_count_1 /*- 1*/);
 	t_vec3_real Q_step_2 = Q_dir_2 / t_real(Q_count_2 /*- 1*/);
@@ -400,7 +444,7 @@ static t_vec3_real get_map_Q_from_indices(std::size_t idx1, std::size_t idx2,
 	t_real idx1_real = t_real(idx1);
 	t_real idx2_real = t_real(idx2);
 
-	if(centre)
+	if(centre_Q)
 	{
 		idx1_real += t_real(0.5);
 		idx2_real += t_real(0.5);
@@ -414,7 +458,7 @@ static t_vec3_real get_map_Q_from_indices(std::size_t idx1, std::size_t idx2,
 /**
  * converts array indices to Q position
  */
-t_vec3_real TopologyDlg::GetMapQFromIndices(std::size_t idx1, std::size_t idx2) const
+t_vec3_real TopologyDlg::GetMapQFromIndices(std::size_t idx1, std::size_t idx2, bool centre_Q) const
 {
 	t_size Q_count_1 = m_num_Q_bcm[0]->value();
 	t_size Q_count_2 = m_num_Q_bcm[1]->value();
@@ -423,7 +467,7 @@ t_vec3_real TopologyDlg::GetMapQFromIndices(std::size_t idx1, std::size_t idx2) 
 	auto [Q_origin, Q_dir_1, Q_dir_2] = GetMapQVectors();
 
 	return get_map_Q_from_indices<t_vec3_real>(idx1, idx2,
-		Q_origin, Q_dir_1, Q_dir_2, Q_count_1, Q_count_2);
+		Q_origin, Q_dir_1, Q_dir_2, Q_count_1, Q_count_2, centre_Q);
 }
 
 
@@ -472,6 +516,7 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 	// get settings
 	t_size Q_count_1 = m_num_Q_bcm[0]->value();
 	t_size Q_count_2 = m_num_Q_bcm[1]->value();
+	bool centre_Q = true;
 
 	// calculate berry curvature
 	t_magdyn dyn = *m_dyn;
@@ -522,11 +567,11 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 	for(t_size Q_idx_2 = 0; Q_idx_2 < Q_count_2; ++Q_idx_2)
 	{
 		auto task = [this, &mtx, &dyn, Q_idx_1, Q_idx_2, Q_count_1, Q_count_2,
-			&Q_origin, &Q_dir_1, &Q_dir_2, &Q_step_1, &Q_step_2]()
+			&Q_origin, &Q_dir_1, &Q_dir_2, &Q_step_1, &Q_step_2, centre_Q]()
 		{
 			// calculate the berry curvature at the given Q point
-			const t_vec3_real Q =  get_map_Q_from_indices<t_vec3_real>(
-			  Q_idx_1, Q_idx_2, Q_origin, Q_dir_1, Q_dir_2, Q_count_1, Q_count_2);
+			const t_vec3_real Q = get_map_Q_from_indices<t_vec3_real>(
+			  Q_idx_1, Q_idx_2, Q_origin, Q_dir_1, Q_dir_2, Q_count_1, Q_count_2, centre_Q);
 
 			auto [curvatures, S, flux_partial] = dyn.CalcBerryCurvatures(Q, Q_step_1, Q_step_2);
 
@@ -621,11 +666,11 @@ void TopologyDlg::CalculateBerryCurvatureMap()
  */
 void TopologyDlg::ClearBerryCurvatureMapPlot(bool replot)
 {
-	if(!m_plot_bcm || !m_plot_map_bcm)
+	if(!m_plot_bcm)
 		return;
 
-	m_plot_map_bcm->data()->setSize(0, 0);
-	//m_plot_bcm->clearPlottables();
+	m_plot_map_bcm[0]->data()->setSize(0, 0);
+	m_plot_map_bcm[1]->data()->setSize(0, 0);
 
 	if(replot)
 		m_plot_bcm->replot();
@@ -638,10 +683,9 @@ void TopologyDlg::ClearBerryCurvatureMapPlot(bool replot)
  */
 void TopologyDlg::RescaleBerryCurvatureMapPlot(bool replot)
 {
-	if(!m_plot_bcm || !m_plot_map_bcm)
+	if(!m_plot_bcm)
 		return;
 
-	m_plot_map_bcm->rescaleDataRange();
 	m_plot_bcm->rescaleAxes();
 
 	RescaleBerryCurvatureMapColour(false);
@@ -653,28 +697,56 @@ void TopologyDlg::RescaleBerryCurvatureMapPlot(bool replot)
 
 
 /**
- * rescale plot colour bar
+ * rescale plot colour bars
  */
 void TopologyDlg::RescaleBerryCurvatureMapColour(bool replot)
 {
-	if(!m_plot_bcm || !m_plot_colour_bcm)
+	if(!m_plot_bcm)
 		return;
 
-	m_plot_colour_bcm->rescaleDataRange(true);
-	QCPRange range = m_plot_colour_bcm->dataRange();
+	t_real max = std::max(-m_min_bcm, m_max_bcm);
+	if(max < g_eps)
+		max = 1.;
+	t_real min = -max;
 
 	if(m_B_filter_min_enable_bcm->isChecked())
-		range.lower = m_B_filter_min_bcm->value();
-	else
-		range.lower = m_min_bcm;
-
+		min = m_B_filter_min_bcm->value();
 	if(m_B_filter_max_enable_bcm->isChecked())
-		range.upper = m_B_filter_max_bcm->value();
-	else
-		range.upper = m_max_bcm;
+		max = m_B_filter_max_bcm->value();
+	if(min > max)
+		std::swap(min, max);
 
-	m_plot_colour_bcm->setDataRange(range);
+	if(m_plot_colour_layout_bcm->hasElement(1, 0))
+		m_plot_colour_layout_bcm->takeAt(m_plot_colour_layout_bcm->rowColToIndex(1, 0));
+	if(m_plot_colour_layout_bcm->hasElement(0, 0))
+		m_plot_colour_layout_bcm->takeAt(m_plot_colour_layout_bcm->rowColToIndex(0, 0));
 
+	for(int cb_idx : { 0, 1 })
+	{
+		t_real range_min, range_max;
+		if(cb_idx == 0)
+		{
+			range_min = std::max(0., min);
+			range_max = std::max(0., max);
+		}
+		else
+		{
+			range_min = std::min(0., min);
+			range_max = std::min(0., max);
+		}
+
+		QCPRange range{ range_min, range_max };
+
+		m_plot_map_bcm[cb_idx]->setVisible(range.size() > 0.);
+		m_plot_colour_bcm[cb_idx]->setVisible(range.size() > 0.);
+		if(range.size() > 0.)
+		{
+			m_plot_colour_bcm[cb_idx]->setDataRange(range);
+			m_plot_colour_layout_bcm->addElement(cb_idx, 0, m_plot_colour_bcm[cb_idx]);
+		}
+	}
+
+	m_plot_colour_layout_bcm->simplify();
 	if(replot)
 		m_plot_bcm->replot();
 }
@@ -693,12 +765,12 @@ void TopologyDlg::PlotBerryCurvatureMap()
 	const t_size Q_count_2 = m_num_Q_bcm[1]->value();
 	const t_size band = m_band_bcm->value() - 1;
 
-	m_plot_map_bcm->data()->setSize((int)Q_count_1, (int)Q_count_2);
-	m_plot_map_bcm->data()->setRange(QCPRange{ 0., 1. }, QCPRange{ 0., 1. });
+	m_plot_map_bcm[0]->data()->setSize((int)Q_count_1, (int)Q_count_2);
+	m_plot_map_bcm[0]->data()->setRange(QCPRange{ 0., 1. }, QCPRange{ 0., 1. });
+	m_plot_map_bcm[1]->data()->setSize((int)Q_count_1, (int)Q_count_2);
+	m_plot_map_bcm[1]->data()->setRange(QCPRange{ 0., 1. }, QCPRange{ 0., 1. });
 
-	m_min_bcm = std::numeric_limits<t_real>::max();
-	m_max_bcm = -m_min_bcm;
-
+	m_min_bcm = m_max_bcm = 0.;
 	bool stop = false;
 	for(t_size Qidx1 = 0; Qidx1 < Q_count_1; ++Qidx1)
 	{
@@ -715,7 +787,12 @@ void TopologyDlg::PlotBerryCurvatureMap()
 			t_real data = 0.;
 			if(band < curvature.size())
 				data = show_imag ? curvature[band].imag() : curvature[band].real();
-			m_plot_map_bcm->data()->setCell((int)Qidx1, (int)Qidx2, data);
+			tl2::set_eps_0(data, g_eps);
+
+			m_plot_map_bcm[0]->data()->setCell((int)Qidx1, (int)Qidx2,
+				data > 0. ? data : std::numeric_limits<t_real>::min());
+			m_plot_map_bcm[1]->data()->setCell((int)Qidx1, (int)Qidx2,
+				data < 0. ? data : std::numeric_limits<t_real>::quiet_NaN());
 
 			m_min_bcm = std::min(m_min_bcm, data);
 			m_max_bcm = std::max(m_max_bcm, data);
