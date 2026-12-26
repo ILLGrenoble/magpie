@@ -43,7 +43,7 @@ using t_int = int64_t;
 using t_byte = int8_t;
 
 using t_vec = tl2::vec<t_real, std::vector>;
-using t_mat = tl2::mat<t_real, std::vector>;
+using t_mat = tl2::mat<t_real>;
 
 static t_real g_eps = DBL_EPSILON;
 static int8_t g_debug = 0;

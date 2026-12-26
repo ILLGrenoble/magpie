@@ -283,7 +283,7 @@ struct alloc_noinit
 	template<class t_other_elem, class ...t_args>
 	void construct(t_other_elem *mem, t_args&& ...args)
 	{
-		if constexpr(init_elem)
+		if constexpr(init_elem || sizeof...(args) > 0)
 		{
 			if(!mem)
 				return;

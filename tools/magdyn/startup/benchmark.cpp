@@ -34,6 +34,8 @@
 namespace pt = boost::property_tree;
 
 
+//#define _BENCHMARK_CHECK_
+
 
 /**
  * runs an individual benchmark for the given number of Q points and threads
@@ -45,10 +47,22 @@ static bool benchmark(t_magdyn& magdyn,
 {
 	// ignore results
 	std::function<void(const typename t_magdyn::SofQE*)> results_fkt =
-		[](const typename t_magdyn::SofQE*) -> void {};
+		[]([[__maybe_unused__]] const typename t_magdyn::SofQE* S) -> void
+	{
+#ifdef _BENCHMARK_CHECK_
+		for(const auto& EandS : S->E_and_S)
+		{
+			if(std::isnan(EandS.E) || std::isnan(EandS.S_perp_sum.real()))
+				std::cerr << "Error: Invalid result." << std::endl;
+
+			//std::cout << S->Q_rlu[0] << " " << S->Q_rlu[1] << " " << S->Q_rlu[2] << " "
+			//	<< EandS.E << " " << EandS.S_perp_sum.real() << std::endl;
+		}
+#endif
+	};
 
 	//magdyn.CalcEnergies(h, k, l, false);
-	magdyn.CalcDispersion(h_start, k_start, l_start,
+	t_magdyn::SofQEs S = magdyn.CalcDispersion(h_start, k_start, l_start,
 		h_end, k_end, l_end, num_Qs, num_threads,
 		true, nullptr, &results_fkt);
 

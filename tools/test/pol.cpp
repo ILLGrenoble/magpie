@@ -35,8 +35,6 @@
 #include "libs/defs.h"
 
 
-using t_vec = tl2::vec<t_cplx, std::vector>;
-using t_mat = tl2::mat<t_cplx, std::vector>;
 using t_matvec = std::vector<t_mat>;
 
 
