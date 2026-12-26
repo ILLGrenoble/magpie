@@ -218,7 +218,14 @@ QWidget* TopologyDlg::CreateBerryCurvatureMapPanel()
 	m_band_bcm->setValue(0);
 	//m_band_bcm->setPrefix("band = ");
 	m_band_bcm->setSizePolicy(QSizePolicy{QSizePolicy::Expanding, QSizePolicy::Preferred});
-	m_band_bcm->setToolTip("Magnon band index.");
+	m_band_bcm->setToolTip("Currently selected magnon band index.");
+
+	m_only_pos_E_bcm = new QCheckBox("E ≥ 0", panel);
+	m_only_pos_E_bcm->setChecked(false);
+	m_only_pos_E_bcm->setToolTip("Ignore magnon annihilation.");
+
+	m_band_E_bcm = new QLabel("<E> = 0 meV", panel);
+	m_band_E_bcm->setToolTip("Mean energy of the current magnon band.");
 
 	// minimum cutoff for filtering numerical artefacts in berry curvature
 	m_B_filter_min_enable_bcm = new QCheckBox("Minimum B:", panel);
@@ -292,7 +299,9 @@ QWidget* TopologyDlg::CreateBerryCurvatureMapPanel()
 	grid->addWidget(m_num_Q_bcm[1], y, 2, 1, 1);
 	grid->addWidget(btnMainQ, y++, 3, 1, 1);
 	grid->addWidget(new QLabel("Band Index:", this), y, 0, 1, 1);
-	grid->addWidget(m_band_bcm, y++, 1, 1, 1);
+	grid->addWidget(m_band_bcm, y, 1, 1, 1);
+	grid->addWidget(m_only_pos_E_bcm, y, 2, 1, 1);
+	grid->addWidget(m_band_E_bcm, y++, 3, 1, 1);
 	grid->addWidget(m_B_filter_min_enable_bcm, y, 0, 1, 1);
 	grid->addWidget(m_B_filter_min_bcm, y, 1, 1, 1);
 	grid->addWidget(m_B_filter_max_enable_bcm, y, 2, 1, 1);
@@ -321,6 +330,7 @@ QWidget* TopologyDlg::CreateBerryCurvatureMapPanel()
 	connect(m_B_filter_max_enable_bcm, &QCheckBox::toggled, [this]() { RescaleBerryCurvatureMapColour(); });
 	connect(m_B_filter_max_bcm, static_cast<void (QDoubleSpinBox::*)(double)>(&QDoubleSpinBox::valueChanged),
 		[this]() { RescaleBerryCurvatureMapColour(); });
+	//connect(m_only_pos_E_bcm, &QCheckBox::toggled, [this]() { CalculateBerryCurvatureMap(); });
 	//connect(m_S_filter_enable_bcm, &QCheckBox::toggled, m_S_filter_bcm, &QDoubleSpinBox::setEnabled);
 	//connect(m_S_filter_bc, static_cast<void (QDoubleSpinBox::*)(double)>(&QDoubleSpinBox::valueChanged),
 	//	[this]() { RescaleBerryCurvatureMapColour(); });
@@ -433,10 +443,10 @@ std::tuple<t_vec3_real, t_vec3_real, t_vec3_real> TopologyDlg::GetMapQVectors() 
 /**
  * converts array indices to Q position
  */
-template<class t_vec3_real>
-static t_vec3_real get_map_Q_from_indices(std::size_t idx1, std::size_t idx2,
+template<class t_vec3_real, class t_size = std::size_t>
+static t_vec3_real get_map_Q_from_indices(t_size idx1, t_size idx2,
 	const t_vec3_real& Q_origin, const t_vec3_real& Q_dir_1, const t_vec3_real& Q_dir_2,
-	std::size_t Q_count_1, std::size_t Q_count_2, bool centre_Q = true)
+	t_size Q_count_1, t_size Q_count_2, bool centre_Q = true)
 {
 	t_vec3_real Q_step_1 = Q_dir_1 / t_real(Q_count_1 /*- 1*/);
 	t_vec3_real Q_step_2 = Q_dir_2 / t_real(Q_count_2 /*- 1*/);
@@ -458,7 +468,7 @@ static t_vec3_real get_map_Q_from_indices(std::size_t idx1, std::size_t idx2,
 /**
  * converts array indices to Q position
  */
-t_vec3_real TopologyDlg::GetMapQFromIndices(std::size_t idx1, std::size_t idx2, bool centre_Q) const
+t_vec3_real TopologyDlg::GetMapQFromIndices(t_size idx1, t_size idx2, bool centre_Q) const
 {
 	t_size Q_count_1 = m_num_Q_bcm[0]->value();
 	t_size Q_count_2 = m_num_Q_bcm[1]->value();
@@ -516,6 +526,7 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 	// get settings
 	t_size Q_count_1 = m_num_Q_bcm[0]->value();
 	t_size Q_count_2 = m_num_Q_bcm[1]->value();
+	bool only_creation = m_only_pos_E_bcm->isChecked();
 	bool centre_Q = true;
 
 	// calculate berry curvature
@@ -541,7 +552,9 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 	std::vector<t_taskptr> tasks;
 	tasks.reserve(Q_count_1*Q_count_2);
 
-	t_size expected_bands = dyn.GetMagneticSitesCount() * 2;
+	t_size expected_bands = dyn.GetMagneticSitesCount();
+	if(!only_creation)
+		expected_bands *= 2;
 	if(dyn.IsIncommensurate())
 		expected_bands *= std::ranges::count(dyn.GetCalcHamiltonian(), true);
 	m_band_bcm->setMaximum(expected_bands);
@@ -553,6 +566,7 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 
 	m_data_bcm.clear();
 	m_data_bcm.resize(Q_count_1*Q_count_2);
+	m_mean_E_bcm = tl2::zero<t_vec_real>(expected_bands);
 	m_flux_bcm = tl2::zero<t_vec>(expected_bands);
 	m_chern_bcm = tl2::zero<t_vec>(expected_bands);
 	m_chern_groups_bcm.clear();
@@ -567,14 +581,28 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 	for(t_size Q_idx_2 = 0; Q_idx_2 < Q_count_2; ++Q_idx_2)
 	{
 		auto task = [this, &mtx, &dyn, Q_idx_1, Q_idx_2, Q_count_1, Q_count_2,
-			&Q_origin, &Q_dir_1, &Q_dir_2, &Q_step_1, &Q_step_2, centre_Q]()
+			&Q_origin, &Q_dir_1, &Q_dir_2, &Q_step_1, &Q_step_2, only_creation, centre_Q]()
 		{
 			// calculate the berry curvature at the given Q point
 			const t_vec3_real Q = get_map_Q_from_indices<t_vec3_real>(
 			  Q_idx_1, Q_idx_2, Q_origin, Q_dir_1, Q_dir_2, Q_count_1, Q_count_2, centre_Q);
 
 			auto [curvatures, S, flux_partial] = dyn.CalcBerryCurvatures(Q, Q_step_1, Q_step_2);
-			// TODO: filter by S.E_and_S[band_idx].E
+			if(only_creation)
+			{
+				const t_size num_bands = S.E_and_S.size();
+				t_vec curvatures_new = tl2::zero<t_vec>(num_bands / 2);
+				t_vec flux_new = tl2::zero<t_vec>(num_bands / 2);
+
+				for(t_size idx = 0; idx < num_bands/2; ++idx)
+				{
+					curvatures_new[idx] = curvatures[idx];
+					flux_new[idx] = flux_partial[idx];
+				}
+
+				curvatures = std::move(curvatures_new);
+				flux_partial = std::move(flux_new);
+			}
 
 			/*bool on_border = (Q_idx_1 == Q_count_1 - 1 || Q_idx_2 == Q_count_2 - 1)
 				&& (m_num_bz_bcm > 0);
@@ -593,7 +621,10 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 			if(/*!on_border &&*/ m_flux_bcm.size() == flux_partial.size())
 				m_flux_bcm += flux_partial;
 			m_data_bcm[Q_idx_2*Q_count_1 + Q_idx_1] = std::move(curvatures);
-		};
+
+			for(t_size idx = 0; idx < m_mean_E_bcm.size(); ++idx)
+				m_mean_E_bcm[idx] += S.E_and_S[idx].E;
+		};  // taks
 
 		t_taskptr taskptr = std::make_shared<t_task>(task);
 		tasks.push_back(taskptr);
@@ -606,7 +637,7 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 	timer.start();
 
 	// get results from tasks
-	for(std::size_t task_idx = 0; task_idx < tasks.size(); ++task_idx)
+	for(t_size task_idx = 0; task_idx < tasks.size(); ++task_idx)
 	{
 		t_taskptr task = tasks[task_idx];
 
@@ -634,6 +665,7 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 	}
 
 	pool.join();
+	m_mean_E_bcm /= t_real(Q_count_1 * Q_count_2);
 
 	if(!m_stopRequested_bcm && m_num_bz_bcm)
 	{
@@ -765,6 +797,11 @@ void TopologyDlg::PlotBerryCurvatureMap()
 	const t_size Q_count_1 = m_num_Q_bcm[0]->value();
 	const t_size Q_count_2 = m_num_Q_bcm[1]->value();
 	const t_size band = m_band_bcm->value() - 1;
+
+	if(band < m_mean_E_bcm.size())
+		m_band_E_bcm->setText(QString("<E> = %1 meV").arg(m_mean_E_bcm[band], 0, 'g', g_prec_gui));
+	else
+		m_band_E_bcm->setText("Invalid band.");
 
 	m_plot_map_bcm[0]->data()->setSize((int)Q_count_1, (int)Q_count_2);
 	m_plot_map_bcm[0]->data()->setRange(QCPRange{ 0., 1. }, QCPRange{ 0., 1. });
@@ -927,7 +964,6 @@ void TopologyDlg::BerryCurvatureMapPlotMouseMove(QMouseEvent* evt)
 		return;
 
 	t_cplx B = 0.;
-
 	const t_size band = m_band_bcm->value() - 1;
 
 	if(evt)

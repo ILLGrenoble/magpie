@@ -115,7 +115,7 @@ protected:
 
 	// helper functions
 	std::tuple<t_vec3_real, t_vec3_real, t_vec3_real> GetMapQVectors() const;
-	t_vec3_real GetMapQFromIndices(std::size_t idx1, std::size_t idx2, bool centre_Q = true) const;
+	t_vec3_real GetMapQFromIndices(t_size idx1, t_size idx2, bool centre_Q = true) const;
 	void MapQFromMainQ();
 
 	// plot functions
@@ -184,9 +184,10 @@ private:
 	t_vec3_real m_Q_cursor_bcm{};         // current coordinate at cursor
 	t_vec m_flux_bcm{};                   // berry flux
 	t_vec m_chern_bcm{};                  // chern numbers
-	std::vector<std::size_t> m_chern_groups_bcm{};  // chern number groups
+	std::vector<t_size> m_chern_groups_bcm{};  // chern number groups
 	t_real m_min_bcm{}, m_max_bcm{};      // minimum and maximum berry curvature
-	std::size_t m_num_bz_bcm{};           // number of brillouin zones in region
+	t_size m_num_bz_bcm{};                // number of brillouin zones in region
+	t_vec_real m_mean_E_bcm{};            // mean band energies
 
 	QCustomPlot *m_plot_bcm{};                  // berry curvature plotter
 	QCPColorScale *m_plot_colour_bcm[2]{};      // plot colour scales
@@ -207,6 +208,7 @@ private:
 
 	QSpinBox *m_band_bcm{};               // band index
 	QCheckBox *m_only_pos_E_bcm{};        // ignore magnon annihilation?
+	QLabel *m_band_E_bcm{};               // mean energy of the current band
 
 	QPushButton *m_btnStartStop_bcm{};    // start/stop calculation
 	bool m_calcEnabled_bcm{};             // enable calculations
