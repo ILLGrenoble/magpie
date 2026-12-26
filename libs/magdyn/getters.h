@@ -27,6 +27,7 @@
 
 
 #include "magdyn.h"
+#include <ranges>
 
 
 // --------------------------------------------------------------------
@@ -253,6 +254,19 @@ MAGDYN_TEMPL t_size MAGDYN_INST::GetExchangeTermsCount(bool dont_count_equivalen
 
 		return count;
 	}
+}
+
+
+MAGDYN_TEMPL t_size MAGDYN_INST::GetExpectedBandsCount(bool only_creation) const
+{
+	t_size expected_bands = GetMagneticSitesCount();
+
+	if(!only_creation)
+		expected_bands *= 2;
+	if(IsIncommensurate())
+		expected_bands *= std::ranges::count(GetCalcHamiltonian(), true);
+
+	return expected_bands;
 }
 
 

@@ -286,9 +286,7 @@ void Dispersion3DDlg::Calculate()
 	std::vector<t_taskptr> tasks;
 	tasks.reserve(m_Q_count_1 * m_Q_count_2);
 
-	t_size expected_bands = dyn.GetMagneticSitesCount() * 2;
-	if(dyn.IsIncommensurate())
-		expected_bands *= 3;
+	t_size expected_bands = dyn.GetExpectedBandsCount(/*only_creation*/);
 	m_data.resize(expected_bands);
 
 	for(t_size Q_idx_1 = 0; Q_idx_1 < m_Q_count_1; ++Q_idx_1)

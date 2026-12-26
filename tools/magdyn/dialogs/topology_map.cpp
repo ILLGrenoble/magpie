@@ -552,11 +552,7 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 	std::vector<t_taskptr> tasks;
 	tasks.reserve(Q_count_1*Q_count_2);
 
-	t_size expected_bands = dyn.GetMagneticSitesCount();
-	if(!only_creation)
-		expected_bands *= 2;
-	if(dyn.IsIncommensurate())
-		expected_bands *= std::ranges::count(dyn.GetCalcHamiltonian(), true);
+	t_size expected_bands = dyn.GetExpectedBandsCount(only_creation);
 	m_band_bcm->setMaximum(expected_bands);
 	if(expected_bands < 1)
 	{
@@ -673,7 +669,8 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 		m_chern_bcm = dyn.CalcChernNumbers(
 			Q_origin, Q_dir_1, Q_dir_2,  // path
 			Q_count_1, Q_count_2,        // dims
-			&m_chern_groups_bcm);
+			&m_chern_groups_bcm,
+			g_num_threads);
 	}
 
 	stopwatch.stop();

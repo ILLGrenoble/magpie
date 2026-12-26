@@ -35,11 +35,10 @@
 #ifndef __MAGDYN_DISP_H__
 #define __MAGDYN_DISP_H__
 
+#include <boost/asio.hpp>
 
 #include <numeric>
 #include <thread>
-
-#include <boost/asio.hpp>
 
 #include "magdyn.h"
 

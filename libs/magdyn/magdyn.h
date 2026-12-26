@@ -220,6 +220,7 @@ public:
 	const ExchangeTerms& GetExchangeTerms() const;
 	ExchangeTerms& GetExchangeTerms();
 	t_size GetExchangeTermsCount(bool dont_count_equivalent = false) const;
+	t_size GetExpectedBandsCount(bool only_creation = false) const;
 
 	const ExternalField& GetExternalField() const;
 	const t_vec3_real& GetRotationAxis() const;
@@ -540,7 +541,8 @@ public:
 
 	t_vec CalcChernNumbers(
 		const t_vec3_real& Q_start, const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2,
-		t_size grid_x = 64, t_size grid_y = 64, std::vector<t_size> *groups = nullptr) const;
+		t_size grid_x = 64, t_size grid_y = 64, std::vector<t_size> *groups = nullptr,
+		t_size num_threads = 0 /* automatic */) const;
 	// --------------------------------------------------------------------
 
 

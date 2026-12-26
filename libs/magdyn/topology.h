@@ -39,11 +39,15 @@
 #ifndef __MAGDYN_TOPO_H__
 #define __MAGDYN_TOPO_H__
 
+#include <boost/asio.hpp>
+
+#include <numeric>
+#include <limits>
+#include <thread>
+#include <mutex>
 
 #include "tlibs2/libs/algos.h"
-
 #include "magdyn.h"
-#include <limits>
 
 
 
@@ -651,45 +655,64 @@ t_vec chern_numbers_fhs(
 	const t_vec_real& Q_start, const t_vec_real& Q_dir1, const t_vec_real& Q_dir2,
 	t_size grid_x = 64, t_size grid_y = 64,
 	t_real eps = std::numeric_limits<t_real>::epsilon(),
-	bool commutator = true, std::vector<t_size> *groups = nullptr)
+	bool commutator = true, std::vector<t_size> *groups = nullptr,
+	t_size num_bands = 0, t_size num_threads = 0 /* automatic */)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
 requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 #endif
 {
+	// create grid
 	t_vec_real Q_step1 = Q_dir1 / t_real(grid_x /*- 1*/);
 	t_vec_real Q_step2 = Q_dir2 / t_real(grid_y /*- 1*/);
-
-	// create grid
 	std::vector<t_mat> grid((grid_x + 1) * (grid_y + 1));
 	std::vector<t_S> grid_S((grid_x + 1) * (grid_y + 1));
 
-	t_size num_bands = 0;
-	std::vector<bool> degen_pairs;  // max. band degeneracies
+	// determine number of threads
+	if(num_threads == 0)
+		num_threads = std::max<t_size>(1, std::thread::hardware_concurrency() / 2);
+
+	// thread pool and tasks
+	using t_pool = boost::asio::thread_pool;
+	using t_task = std::packaged_task<bool()>;
+	using t_taskptr = std::shared_ptr<t_task>;
+
+	t_pool pool{num_threads};
+	std::vector<t_taskptr> tasks;
+	tasks.reserve(grid.size());
+
+	std::vector<bool> degen_pairs(num_bands, false);  // max. band degeneracies
+	std::mutex mtx;
+
 	for(t_size i = 0; i < grid_x + 1; ++i)
 	for(t_size j = 0; j < grid_y + 1; ++j)
 	{
-		t_vec_real Q = Q_start + Q_step1*t_real(i) + Q_step2*t_real(j);
-		auto [ evecs, S ] = get_evecs(Q, commutator);
-
-		if(i == 0 && j == 0)
+		auto task = [i, j, grid_y, num_bands, eps, &grid, &grid_S, &degen_pairs,
+			&get_evecs, &Q_start, &Q_step1, &Q_step2, commutator, &mtx]() -> bool
 		{
-			num_bands = evecs.size2();
-			degen_pairs = std::vector<bool>(num_bands, false);
-		}
-		if(evecs.size2() != num_bands)
-			return t_vec{};
+			t_vec_real Q = Q_start + Q_step1*t_real(i) + Q_step2*t_real(j);
+			auto [ evecs, S ] = get_evecs(Q, commutator);
+			if(evecs.size2() != num_bands || S.E_and_S.size() != num_bands)
+				return false;
 
-		// determine max. band degeneracies
-		if(S.E_and_S.size() == num_bands)
-		{
+			// determine max. band degeneracies
+			std::lock_guard<std::mutex> _lck{mtx};
 			for(t_size band = 0; band + 1 < num_bands; ++band)
-				degen_pairs[band] = degen_pairs[band] || (count_degeneracy(S, band, band + 2, eps) > 1);
-		}
+			{
+				t_size degen_count = count_degeneracy(S, band, band + 2, eps);
+				degen_pairs[band] = degen_pairs[band] || degen_count > 1;
+			}
 
-		grid[i*(grid_y + 1) + j] = std::move(evecs);
-		grid_S[i*(grid_y + 1) + j] = std::move(S);
-	}
+			grid[i*(grid_y + 1) + j] = std::move(evecs);
+			grid_S[i*(grid_y + 1) + j] = std::move(S);
+			return true;
+		};
 
+		t_taskptr taskptr = std::make_shared<t_task>(task);
+		tasks.push_back(taskptr);
+		boost::asio::post(pool, [taskptr]() { (*taskptr)(); });
+	}  // grid
+
+	pool.join();
 	if(num_bands == 0)
 		return t_vec{};
 
@@ -913,7 +936,7 @@ MAGDYN_INST::CalcBerryCurvatures(
 MAGDYN_TEMPL
 t_vec MAGDYN_INST::CalcChernNumbers(
 	const t_vec3_real& Q_start, const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2,
-	t_size grid_x, t_size grid_y, std::vector<t_size> *groups) const
+	t_size grid_x, t_size grid_y, std::vector<t_size> *groups, t_size num_threads) const
 {
 	constexpr const int calc_method = 1;
 	constexpr const bool commutator = true;
@@ -945,11 +968,14 @@ t_vec MAGDYN_INST::CalcChernNumbers(
 	}
 	else
 	{
+		const t_size num_bands = GetExpectedBandsCount();
+
 		return chern_numbers_fhs<t_vec, t_vec3_real, t_mat, SofQE,
 			t_cplx, t_real, t_size>(
 				evec_func, Q_start, Q_dir1, Q_dir2,
 				grid_x, grid_y,
-				m_eps, commutator, groups);
+				m_eps, commutator, groups,
+				num_bands, num_threads);
 	}
 }
 // --------------------------------------------------------------------
