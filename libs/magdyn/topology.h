@@ -534,7 +534,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	t_vec_real Q10 = Q00 + Q_step1;
 	t_vec_real Q11 = Q00 + Q_step1 + Q_step2;
 
-	auto [ evecs00, S00 ] = get_evecs(Q00, commutator);
+	auto [ evecs00, S00 ] = centre_Q ? get_evecs(Q00, commutator) : std::make_tuple(evecs, S);
 	auto [ evecs01, S01 ] = get_evecs(Q01, commutator);
 	auto [ evecs10, S10 ] = get_evecs(Q10, commutator);
 	auto [ evecs11, S11 ] = get_evecs(Q11, commutator);

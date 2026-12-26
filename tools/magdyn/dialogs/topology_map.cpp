@@ -574,6 +574,7 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 			  Q_idx_1, Q_idx_2, Q_origin, Q_dir_1, Q_dir_2, Q_count_1, Q_count_2, centre_Q);
 
 			auto [curvatures, S, flux_partial] = dyn.CalcBerryCurvatures(Q, Q_step_1, Q_step_2);
+			// TODO: filter by S.E_and_S[band_idx].E
 
 			/*bool on_border = (Q_idx_1 == Q_count_1 - 1 || Q_idx_2 == Q_count_2 - 1)
 				&& (m_num_bz_bcm > 0);
