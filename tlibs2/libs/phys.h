@@ -625,12 +625,13 @@ T ana_effic_factor(const t_wavenumber<Sys, T>& kf, const t_length<Sys, T>& d)
  * which is the detailed balance, S(+Q, +E) / S(-Q, -E), see (Shirane 2002), p. 26.
  */
 template<class t_real = double>
-t_real bose(t_real E, t_real T)
+t_real bose(t_real E, t_real T, bool balance = true, bool abs = true)
 {
-	const t_real _kB = kB<t_real> * kelvin<t_real>/meV<t_real>;
+	constexpr const t_real _kB = kB<t_real> * kelvin<t_real>/meV<t_real>;
+	t_real absE = abs ? std::abs(E) : E;
 
-	t_real n = t_real(1)/(std::exp(std::abs(E)/(_kB*T)) - t_real(1));
-	if(E >= t_real(0))
+	t_real n = t_real(1) / (std::expm1(absE / (_kB*T)));
+	if(balance && E >= t_real(0))
 		n += t_real(1);
 
 	return n;

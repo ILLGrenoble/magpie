@@ -543,6 +543,11 @@ public:
 		const t_vec3_real& Q_start, const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2,
 		t_size grid_x = 64, t_size grid_y = 64, std::vector<t_size> *groups = nullptr,
 		t_size num_threads = 0 /* automatic */) const;
+
+	std::vector<t_real> CalcThermalHallConductivity(
+		const t_vec3_real& Q_start, const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2,
+		const std::vector<t_real>& Ts, t_size grid_x = 64, t_size grid_y = 64,
+		t_size num_threads = 0 /* automatic */) const;
 	// --------------------------------------------------------------------
 
 

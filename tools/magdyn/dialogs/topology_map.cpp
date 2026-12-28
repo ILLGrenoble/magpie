@@ -1013,8 +1013,7 @@ void TopologyDlg::BerryCurvatureMapPlotMouseMove(QMouseEvent* evt)
 	// chern number if the region spans full brillouin zones
 	if(chern && m_num_bz_bcm)
 	{
-		t_real ch = *chern / t_real(m_num_bz_bcm);
-		status += QString(" Chern = %1").arg(ch, 0, 'g', g_prec_gui);
+		status += QString(" Chern = %1").arg(*chern, 0, 'g', g_prec_gui);
 
 		if(band < m_chern_groups_bcm.size())
 		{

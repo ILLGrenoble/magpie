@@ -64,6 +64,7 @@ template<class Sys, class T = double> using t_wavenumber = units::quantity<units
 template<class Sys, class T = double> using t_velocity = units::quantity<units::unit<units::velocity_dimension, Sys>, T>;
 template<class Sys, class T = double> using t_frequency = units::quantity<units::unit<units::frequency_dimension, Sys>, T>;
 template<class Sys, class T = double> using t_energy = units::quantity<units::unit<units::energy_dimension, Sys>, T>;
+template<class Sys, class T = double> using t_power = units::quantity<units::unit<units::power_dimension, Sys>, T>;
 template<class Sys, class T = double> using t_angle = units::quantity<units::unit<units::plane_angle_dimension, Sys>, T>;
 template<class Sys, class T = double> using t_temperature = units::quantity<units::unit<units::temperature_dimension, Sys>, T>;
 template<class Sys, class T = double> using t_mass = units::quantity<units::unit<units::mass_dimension, Sys>, T>;
@@ -108,6 +109,7 @@ template<class T = double> using t_wavenumber_si = t_wavenumber<units::si::syste
 template<class T = double> using t_velocity_si = t_velocity<units::si::system, T>;
 template<class T = double> using t_frequency_si = t_frequency<units::si::system, T>;
 template<class T = double> using t_energy_si = t_energy<units::si::system, T>;
+template<class T = double> using t_power_si = t_power<units::si::system, T>;
 template<class T = double> using t_angle_si = t_angle<units::si::system, T>;
 template<class T = double> using t_temperature_si = t_temperature<units::si::system, T>;
 template<class T = double> using t_mass_si = t_mass<units::si::system, T>;
@@ -139,6 +141,8 @@ template<class T = double> constexpr t_area_si<T> barns = T(1e-28) * units::si::
 template<class T = double> constexpr t_area_si<T> barn = barns<T>;
 template<class T = double> constexpr t_energy_si<T> meV = T(1e-3) * T(co::e/units::si::coulombs)*units::si::coulombs*units::si::volts;;
 template<class T = double> constexpr t_energy_si<T> eV = T(1) * T(co::e/units::si::coulombs)*units::si::coulombs*units::si::volts;
+template<class T = double> constexpr t_power_si<T> watt = T(1) * units::si::watts;
+template<class T = double> constexpr t_power_si<T> watts = watt<T>;
 template<class T = double> constexpr t_length_si<T> angstrom = T(1e-10) * units::si::meters;
 template<class T = double> constexpr t_length_si<T> angstroms = angstrom<T>;
 template<class T = double> constexpr t_mass_si<T> m_n = T(co::m_n/units::si::kilograms)*units::si::kilograms;

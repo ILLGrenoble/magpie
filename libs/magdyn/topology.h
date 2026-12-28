@@ -9,14 +9,21 @@
  *                    https://doi.org/10.1146/annurev-conmatphys-031620-104715
  *  - (Nakamura 2024) M. Nakamura and S. Masuda, Phys. Rev. B 110, 075144 (2024)
  *                    https://doi.org/10.1103/PhysRevB.110.075144
+ *                    https://doi.org/10.48550/arXiv.2401.12674
  *  - (Fukui 2005) T. Fukui, et al., J . Phys. Soc. Jpn. 74, pp. 1674-1677 (2005)
  *                 https://doi.org/10.1143/jpsj.74.1674
+ *                 https://doi.org/10.48550/arXiv.cond-mat/0503172
  *  - (Colpa 1978) J. H. P. Colpa, Physica 93A 327-353 (1978)
  *                 https://doi.org/10.1016/0378-4371(78)90160-7
  *  - (Naidu 2011) A. R. Naidu (2011), https://arxiv.org/abs/1105.3571
+ *  - (Matsumoto 2011) R. Matsumoto and S. Murakami, Phys. Rev. B 84, 184406 (2011)
+ *                     https://doi.org/10.1103/PhysRevB.84.184406
+ *                     https://doi.org/10.48550/arXiv.1106.1987
+ *  - (Matsumoto 2014) R. Matsumoto, et al., Phys. Rev. B 89, 054420 (2014)
+ *                     https://doi.org/10.1103/PhysRevB.89.054420
  *
  * @note Forked on 5-November-2024 from my privately developed "mathlibs" project (https://github.com/t-weber/mathlibs).
- * @desc For references, see the 'LITERATURE' file.
+ * @desc For further references, see the 'LITERATURE' file.
  *
  * ----------------------------------------------------------------------------
  * Magpie
@@ -47,6 +54,7 @@
 #include <mutex>
 
 #include "tlibs2/libs/algos.h"
+#include "tlibs2/libs/phys.h"
 #include "magdyn.h"
 
 
@@ -56,7 +64,7 @@ namespace magdyn {
 // --------------------------------------------------------------------
 // helper functions
 // --------------------------------------------------------------------
-template<class t_cplx, class t_real = typename t_cplx::value_type>
+template<class t_cplx, class t_real = typename t_cplx::value_type> requires tl2::is_complex<t_cplx>
 constexpr const t_cplx g_invalid = t_cplx{ std::numeric_limits<t_real>::quiet_NaN(), std::numeric_limits<t_real>::quiet_NaN() };
 
 
@@ -195,6 +203,9 @@ template<class t_mat, class t_vec, class t_vec_real, class t_magdyn, class t_per
 std::function<std::tuple<t_mat, typename t_magdyn::SofQE>(const t_vec_real& Q, bool)>
 get_evecmat_func(const t_magdyn *magdyn, const t_perm *perm = nullptr,
   bool use_site_phases = false, std::optional<int> ord_sign = std::nullopt)
+#ifndef SWIG  // TODO: remove this as soon as swig understands concepts
+requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
+#endif
 {
 	using t_cplx = typename t_magdyn::t_cplx_;
 	using t_real = typename t_magdyn::t_real_;
@@ -367,7 +378,7 @@ std::tuple<t_vec, t_S, t_vec> berry_curvatures(
 	t_real eps = std::numeric_limits<t_real>::epsilon(),
 	const t_mat33_real *xtalB = nullptr)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
-requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
+requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 #endif
 {
 	// only valid in three dimensions
@@ -447,7 +458,7 @@ t_vec chern_numbers(
 	t_real delta_diff = 1e-6, t_real delta_int = 1e-2,
 	t_size dim1 = 0, t_size dim2 = 1, bool commutator = true)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
-requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
+requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 #endif
 {
 	// grid size
@@ -478,7 +489,8 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 			chern_nums[band] += curvs[band] * std::pow(delta_int, t_real(4));
 	}
 
-	chern_nums /= t_real(2) * tl2::pi<t_real>;
+	t_size num_bz = std::max(tl2::count_bz<t_vec_real>(Q_dir1, Q_dir2, eps), t_size(1));
+	chern_nums /= t_real(2) * tl2::pi<t_real> * t_real(num_bz);
 
 	// should be integers
 	return chern_nums;
@@ -508,9 +520,9 @@ std::tuple<t_vec, t_S, t_vec> berry_curvatures_fhs(
 	const t_vec_real& Q, const t_vec_real& Q_step1, const t_vec_real& Q_step2,
 	bool centre_Q = true, bool commutator = true,
 	t_real eps = std::numeric_limits<t_real>::epsilon(),
-	const t_mat33_real *xtalB = nullptr)
+	const t_mat33_real *xtalB = nullptr, std::vector<t_size> *groups = nullptr)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
-requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
+requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 #endif
 {
 	// only valid in three dimensions
@@ -619,6 +631,9 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		}  // loop
 	}
 
+	if(groups)
+		*groups = std::vector<t_size>(BANDS, 0);
+
 	// see equs. 3a & 3b in (Nakamura 2024)
 	for(t_size band = 0; band < BANDS; band += degen_bands[band])
 	{
@@ -629,6 +644,8 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		{
 			berry_flux[band2] = curv /*/ t_real(num_degen_bands)*/;
 			curvatures[band2] = (curv / Q_area /*/ t_real(num_degen_bands)*/);
+			if(groups)
+				(*groups)[band2] = band;
 		}
 	}
 
@@ -647,8 +664,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
  * @see https://en.wikipedia.org/wiki/Berry_connection_and_curvature
  */
 template<class t_vec, class t_vec_real, class t_mat, class t_S,
-	typename t_cplx = typename t_vec::value_type,
-	typename t_real = typename t_cplx::value_type,
+	typename t_cplx = typename t_vec::value_type, typename t_real = typename t_cplx::value_type,
 	typename t_size = std::size_t>
 t_vec chern_numbers_fhs(
 	const std::function<std::tuple<t_mat, t_S>(const t_vec_real& Q, bool)>& get_evecs,
@@ -658,12 +674,12 @@ t_vec chern_numbers_fhs(
 	bool commutator = true, std::vector<t_size> *groups = nullptr,
 	t_size num_bands = 0, t_size num_threads = 0 /* automatic */)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
-requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
+requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 #endif
 {
 	// create grid
-	t_vec_real Q_step1 = Q_dir1 / t_real(grid_x /*- 1*/);
-	t_vec_real Q_step2 = Q_dir2 / t_real(grid_y /*- 1*/);
+	t_vec_real Q_step1 = Q_dir1 / t_real(grid_x);
+	t_vec_real Q_step2 = Q_dir2 / t_real(grid_y);
 	std::vector<t_mat> grid((grid_x + 1) * (grid_y + 1));
 	std::vector<t_S> grid_S((grid_x + 1) * (grid_y + 1));
 
@@ -705,7 +721,7 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 			grid[i*(grid_y + 1) + j] = std::move(evecs);
 			grid_S[i*(grid_y + 1) + j] = std::move(S);
 			return true;
-		};
+		};  // task
 
 		t_taskptr taskptr = std::make_shared<t_task>(task);
 		tasks.push_back(taskptr);
@@ -784,16 +800,131 @@ requires tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 			for(t_size band2 = band; band2 < band + degen_bands[band]; ++band2)
 				chern_nums[band2] += delta_chern;
 		}
-	}
+	}  // grid
 
+	t_size num_bz = std::max(tl2::count_bz<t_vec_real>(Q_dir1, Q_dir2, eps), t_size(1));
 	for(t_size band = 0; band < num_bands; ++band)
-		chern_nums[band] /= t_real(2) * tl2::pi<t_real>;
+		chern_nums[band] /= t_real(2) * tl2::pi<t_real> * t_real(num_bz);
 
 	// should be integers
 	return chern_nums;
 }
-// --------------------------------------------------------------------
 
+
+
+/**
+ * thermal hall conductivity
+ * @see equs. 22 & 23 in (Matsumoto 2011)
+ * @see (Matsumoto 2014)
+ * @see https://en.wikipedia.org/wiki/Thermal_Hall_effect
+ */
+template<class t_vec, class t_vec_real, class t_mat, class t_mat33_real, class t_S,
+	typename t_cplx = typename t_vec::value_type, typename t_real = typename t_cplx::value_type,
+	typename t_size = std::size_t>
+std::vector<t_real> thermal_hall_cond_fhs(
+	const std::function<std::tuple<t_mat, t_S>(const t_vec_real& Q, bool)>& get_evecs,
+	const t_vec_real& Q_start, const t_vec_real& Q_dir1, const t_vec_real& Q_dir2,
+	const std::vector<t_real>& Ts, t_size grid_x = 64, t_size grid_y = 64,
+	t_real eps = std::numeric_limits<t_real>::epsilon(),
+	bool commutator = true, t_size num_threads = 0 /* automatic */)
+#ifndef SWIG  // TODO: remove this as soon as swig understands concepts
+requires tl2::is_mat<t_mat> && tl2::is_mat<t_mat33_real> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
+#endif
+{
+	// grid
+	bool centre_Q = true;
+	t_vec_real Q_step1 = Q_dir1 / t_real(grid_x);
+	t_vec_real Q_step2 = Q_dir2 / t_real(grid_y);
+
+	// determine number of threads
+	if(num_threads == 0)
+		num_threads = std::max<t_size>(1, std::thread::hardware_concurrency() / 2);
+
+	// thread pool and tasks
+	using t_pool = boost::asio::thread_pool;
+	using t_task = std::packaged_task<t_vec()>;
+	using t_taskptr = std::shared_ptr<t_task>;
+
+	t_pool pool{num_threads};
+	std::vector<t_taskptr> tasks;
+	tasks.reserve(grid_x);
+
+	for(t_size i = 0; i < grid_x; ++i)
+	{
+		auto task = [i, &Ts, &Q_start, &Q_step1, &Q_step2, centre_Q, grid_y, &get_evecs, eps, commutator]() -> t_vec
+		{
+			t_vec cond_part = tl2::zero<t_vec>(Ts.size());
+
+			for(t_size j = 0; j < grid_y; ++j)
+			{
+				t_vec_real Q = Q_start + Q_step1*t_real(i) + Q_step2*t_real(j);
+				if(centre_Q)
+					Q += Q_step1*t_real(0.5) + Q_step2*t_real(0.5);
+
+				std::vector<t_size> groups;
+				auto [ curvs, S, flux ] = berry_curvatures_fhs<
+					t_vec, t_vec_real, t_mat, t_mat33_real, t_S, t_cplx, t_real, t_size>(
+						get_evecs, Q, Q_step1, Q_step2, true, commutator, eps, nullptr /*xtalB*/, &groups);
+
+				t_size num_bands = S.E_and_S.size();
+				if(num_bands == 0 || flux.size() != num_bands || groups.size() != num_bands)
+					return tl2::create_init<t_vec>(Ts.size(), g_invalid<t_cplx>);
+
+				for(t_size band = 0; band < num_bands / 2; )  // ignore -E
+				{
+					t_size band_end = band + 1;
+					for(; band_end < num_bands / 2 && groups[band_end] == groups[band]; ++band_end);
+
+					for(t_size temp = 0; temp < Ts.size(); ++temp)
+					{
+						t_real w = t_real(0);
+						for(t_size band2 = band; band2 < band_end; ++band2)
+						{
+							if(S.E_and_S[band2].E <= t_real(0))
+								continue;
+
+							t_real bose_p = tl2::bose<t_real>(S.E_and_S[band2].E, Ts[temp], false, false);
+							t_real bose_m = tl2::bose<t_real>(-S.E_and_S[band2].E, Ts[temp], false, false);
+
+							constexpr const t_size iters = 256;
+							w += bose_p * std::pow(S.E_and_S[band2].E / (Ts[temp] * tl2::kB<t_real> * tl2::kelvin<t_real>/tl2::meV<t_real>), t_real(2))
+								- t_real(2)*tl2::polylog<t_real>(-t_real(1)/bose_m, 2, true, iters, eps);
+						}  // band2
+
+						cond_part[temp] -= w/t_real(band_end - band) * flux[band];
+					}  // T
+
+					band = band_end;
+				}  // band
+			}  // grid_y
+
+			return cond_part;
+		};  // task
+
+		t_taskptr taskptr = std::make_shared<t_task>(task);
+		tasks.push_back(taskptr);
+		boost::asio::post(pool, [taskptr]() { (*taskptr)(); });
+	}  // grid_x
+
+	std::vector<t_real> cond(Ts.size(), t_real(0));
+	for(t_taskptr& task : tasks)
+	{
+		t_vec cond_part = task->get_future().get();
+		for(t_size temp = 0; temp < Ts.size(); ++temp)
+			cond[temp] += std::real(cond_part[temp]);
+	}
+
+	t_size num_bz = std::max(tl2::count_bz<t_vec_real>(Q_dir1, Q_dir2, eps), t_size(1));
+	for(t_size idx = 0; idx < cond.size(); ++idx)
+	{
+		cond[idx] *= Ts[idx] / t_real(num_bz);
+		cond[idx] *= t_real(tl2::kB<t_real>/tl2::h<t_real>*tl2::kB<t_real>
+			* tl2::kelvin<t_real>*tl2::kelvin<t_real> / tl2::watt<t_real>);
+	}
+
+	return cond;
+}
+// --------------------------------------------------------------------
 }  // namespace magdyn
 
 
@@ -951,6 +1082,14 @@ t_vec MAGDYN_INST::CalcChernNumbers(
 		return t_vec{};
 	}
 
+	if(tl2::count_bz<t_vec3_real>(Q_dir1, Q_dir2, m_eps) == 0)
+	{
+		MAGDYN_CERR_OPT << "Magdyn warning: "
+			<< "Chern number calculation needs a full Brillouin zone."
+			<< std::endl;
+		return t_vec{};
+	}
+
 	std::vector<t_size> *perm = nullptr;
 	auto evec_func = get_evecmat_func<t_mat, t_vec, t_vec3_real>(this, perm, use_site_phases);
 
@@ -977,6 +1116,53 @@ t_vec MAGDYN_INST::CalcChernNumbers(
 				m_eps, commutator, groups,
 				num_bands, num_threads);
 	}
+}
+
+
+
+/**
+ * thermal hall conductivity
+ */
+MAGDYN_TEMPL
+std::vector<t_real> MAGDYN_INST::CalcThermalHallConductivity(
+	const t_vec3_real& Q_start, const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2,
+	const std::vector<t_real>& Ts, t_size grid_x, t_size grid_y, t_size num_threads) const
+{
+	constexpr const bool commutator = true;
+	constexpr const bool use_site_phases = true;
+
+	//SetUniteDegenerateEnergies(false);
+	if(m_unite_degenerate_energies)
+	{
+		MAGDYN_CERR_OPT << "Magdyn error: "
+			<< "Merging of degeneracies has to be disabled for topological calculations."
+			<< std::endl;
+		return std::vector<t_real>{};
+	}
+
+	if(IsIncommensurate())
+	{
+		MAGDYN_CERR_OPT << "Magdyn error: "
+			<< "Thermal Hall calculation is not yet supported for incommensurate order."
+			<< std::endl;
+		return std::vector<t_real>{};
+	}
+
+	if(tl2::count_bz<t_vec3_real>(Q_dir1, Q_dir2, m_eps) == 0)
+	{
+		MAGDYN_CERR_OPT << "Magdyn error: "
+			<< "Thermal Hall calculation needs a full Brillouin zone."
+			<< std::endl;
+		return std::vector<t_real>{};
+	}
+
+	auto evec_func = get_evecmat_func<t_mat, t_vec, t_vec3_real>(
+		this, static_cast<const std::vector<t_size>*>(nullptr), use_site_phases);
+
+	return thermal_hall_cond_fhs<
+		t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
+			evec_func, Q_start, Q_dir1, Q_dir2, Ts,
+			grid_x, grid_y, m_eps, commutator, num_threads);
 }
 // --------------------------------------------------------------------
 

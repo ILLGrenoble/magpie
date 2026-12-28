@@ -308,10 +308,18 @@ T CG_coeff(T S, T s1, T s2, T ms1, T ms2)
  * @see https://mathworld.wolfram.com/Polylogarithm.html
  */
 template<class T = std::complex<double>, typename t_real = tl2::underlying_value_type<T>>
-T polylog(const T& z, T order = 2, std::size_t maxiter = 128,
+T polylog(T z, T order = 2, bool clamp01 = false, std::size_t maxiter = 256,
 	t_real eps = std::numeric_limits<t_real>::epsilon())
 {
 	T sum(0);
+
+	if constexpr(!is_complex<T>)
+	{
+		if(clamp01 && std::real(z) <= 0.)
+			return sum;
+		if(clamp01 && std::real(z) >= 1.)
+			z = 1.;
+	}
 
 	for(std::size_t k = 1; k < maxiter; ++k)
 	{
