@@ -63,6 +63,31 @@ struct BerryCurvatureData
 
 
 /**
+ * converts array indices to Q position
+ */
+template<class t_vec3_real, class t_size = std::size_t>
+static t_vec3_real get_map_Q_from_indices(t_size idx1, t_size idx2,
+	const t_vec3_real& Q_origin, const t_vec3_real& Q_dir_1, const t_vec3_real& Q_dir_2,
+	t_size Q_count_1, t_size Q_count_2, bool centre_Q = true)
+{
+	t_vec3_real Q_step_1 = Q_dir_1 / t_real(Q_count_1 /*- 1*/);
+	t_vec3_real Q_step_2 = Q_dir_2 / t_real(Q_count_2 /*- 1*/);
+
+	t_real idx1_real = t_real(idx1);
+	t_real idx2_real = t_real(idx2);
+
+	if(centre_Q)
+	{
+		idx1_real += t_real(0.5);
+		idx2_real += t_real(0.5);
+	}
+
+	return Q_origin + Q_step_1*idx1_real + Q_step_2*idx2_real;
+}
+
+
+
+/**
  * topology dialog
  */
 class TopologyDlg : public QDialog
@@ -125,12 +150,34 @@ protected:
 	void PlotBerryCurvatureMap();
 	void BerryCurvatureMapPlotMouseMove(QMouseEvent *evt);
 	void BerryCurvatureMapPlotMousePress(QMouseEvent *evt);
-	void SaveBerryCurvatureMapData();
 	void SaveBerryCurvatureMapPlotFigure();
 
 	// calculation functions
 	void EnableBerryCurvatureMapCalculation(bool enable = true);
 	void CalculateBerryCurvatureMap();
+	void SaveBerryCurvatureMapData();
+	// ------------------------------------------------------------------------
+
+	// ------------------------------------------------------------------------
+	// thermal hall conductivity tab
+	QWidget* CreateThermalHallConductivityPanel();
+
+	// helper functions
+	std::tuple<t_vec3_real, t_vec3_real, t_vec3_real> GetMapQVectorsTh() const;
+	void MapQFromMainQTh();
+
+	// plot functions
+	void PlotThermalHallConductivity();
+	void ClearThermalHallConductivityPlot(bool replot = true);
+	void ThermalHallConductivityPlotMouseMove(QMouseEvent *evt);
+	void ThermalHallConductivityPlotMousePress(QMouseEvent *evt);
+	void RescaleThermalHallConductivityPlot();	
+	void SaveThermalHallConductivityPlotFigure();
+
+	// calculation functions
+	void EnableThermalHallConductivityCalculation(bool enable = true);
+	void CalculateThermalHallConductivity();
+	void SaveThermalHallConductivityData();
 	// ------------------------------------------------------------------------
 
 
@@ -217,6 +264,38 @@ private:
 	QProgressBar *m_progress_bcm{};       // progress bar
 	QMenu *m_menuPlot_bcm{};              // context menu for plot
 	QAction *m_imag_bcm{};                // imaginary or real components?
+	// ------------------------------------------------------------------------
+
+	// ------------------------------------------------------------------------
+	// thermal hall tab
+	std::vector<t_real> m_data_T_th{};    // (T, kappa) dataset
+	std::vector<t_real> m_data_kappa_th{};
+
+	QCustomPlot *m_plot_th{};             // thermal hall plotter
+	std::vector<QCPCurve*> m_curves_th{};  // thermall hall plot curves
+	t_size m_Q_idx_th{};                  // index of dominant Q component
+	t_real m_Q_min_th{}, m_Q_max_th{};    // range of dominant Q component
+
+	QDoubleSpinBox *m_Q_origin_th[3]{};   // Q start coordinate
+	QDoubleSpinBox *m_Q_dir1_th[3]{};     // Q direction vector 1
+	QDoubleSpinBox *m_Q_dir2_th[3]{};     // Q direction vector 2
+	QSpinBox *m_num_Q_th[2]{};            // number of Q points
+
+	QDoubleSpinBox *m_T_start_th{};       // start temperature
+	QDoubleSpinBox *m_T_end_th{};         // end temperature
+	QSpinBox *m_num_T_th{};               // number of temperatures
+
+	QCheckBox *m_k_filter_min_enable_th{};  // switch to enable minimum kappa value
+	QDoubleSpinBox *m_k_filter_min_th{};    // minumum kappa value
+	QCheckBox *m_k_filter_max_enable_th{};  // switch to enable maximum kappa value
+	QDoubleSpinBox *m_k_filter_max_th{};    // maximum kappa value
+
+	QPushButton *m_btnStartStop_th{};     // start/stop calculation
+	bool m_calcEnabled_th{};              // enable calculations
+	std::atomic<bool> m_stopRequested_th{};  // stop running calculations
+
+	QProgressBar *m_progress_th{};        // progress bar
+	QMenu *m_menuPlot_th{};               // context menu for plot
 	// ------------------------------------------------------------------------
 };
 

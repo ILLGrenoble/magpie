@@ -87,6 +87,7 @@ TopologyDlg::TopologyDlg(QWidget *parent, QSettings *sett)
 	// tab panels
 	m_tabs->addTab(CreateBerryCurvatureMapPanel(), "Berry Curvature Map");
 	m_tabs->addTab(CreateBerryCurvaturePanel(), "Berry Curvature Line");
+	m_tabs->addTab(CreateThermalHallConductivityPanel(), "Thermal Hall Conductivity");
 
 	// restore settings
 	if(m_sett)
@@ -274,7 +275,7 @@ QWidget* TopologyDlg::CreateBerryCurvaturePanel()
 	m_Q_end_bc[1]->setToolTip("Dispersion final momentum transfer, k_f (rlu).");
 	m_Q_end_bc[2]->setToolTip("Dispersion final momentum transfer, l_f (rlu).");
 
-	static const char* hklPrefix[] = { "h = ", "k = ","l = ", };
+	static const char* hklPrefix[] = { "h = ", "k = ", "l = ", };
 	for(int i = 0; i < 3; ++i)
 	{
 		m_Q_start_bc[i]->setDecimals(4);
@@ -350,11 +351,11 @@ QWidget* TopologyDlg::CreateBerryCurvaturePanel()
 
 	int y = 0;
 	grid->addWidget(m_split_plot_bc, y++, 0, 1, 4);
-	grid->addWidget(new QLabel("Start Q (rlu):", panelBerryCurvature), y, 0, 1, 1);
+	grid->addWidget(new QLabel("Q Start (rlu):", panelBerryCurvature), y, 0, 1, 1);
 	grid->addWidget(m_Q_start_bc[0], y, 1, 1, 1);
 	grid->addWidget(m_Q_start_bc[1], y, 2, 1, 1);
 	grid->addWidget(m_Q_start_bc[2], y++, 3, 1, 1);
-	grid->addWidget(new QLabel("End Q (rlu):", panelBerryCurvature), y, 0, 1, 1);
+	grid->addWidget(new QLabel("Q End (rlu):", panelBerryCurvature), y, 0, 1, 1);
 	grid->addWidget(m_Q_end_bc[0], y, 1, 1, 1);
 	grid->addWidget(m_Q_end_bc[1], y, 2, 1, 1);
 	grid->addWidget(m_Q_end_bc[2], y++, 3, 1, 1);

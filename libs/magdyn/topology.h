@@ -669,7 +669,7 @@ template<class t_vec, class t_vec_real, class t_mat, class t_S,
 t_vec chern_numbers_fhs(
 	const std::function<std::tuple<t_mat, t_S>(const t_vec_real& Q, bool)>& get_evecs,
 	const t_vec_real& Q_start, const t_vec_real& Q_dir1, const t_vec_real& Q_dir2,
-	t_size grid_x = 64, t_size grid_y = 64,
+	t_size Q_grid_x = 64, t_size Q_grid_y = 64,
 	t_real eps = std::numeric_limits<t_real>::epsilon(),
 	bool commutator = true, std::vector<t_size> *groups = nullptr,
 	t_size num_bands = 0, t_size num_threads = 0 /* automatic */)
@@ -678,10 +678,10 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 #endif
 {
 	// create grid
-	t_vec_real Q_step1 = Q_dir1 / t_real(grid_x);
-	t_vec_real Q_step2 = Q_dir2 / t_real(grid_y);
-	std::vector<t_mat> grid((grid_x + 1) * (grid_y + 1));
-	std::vector<t_S> grid_S((grid_x + 1) * (grid_y + 1));
+	t_vec_real Q_step1 = Q_dir1 / t_real(Q_grid_x);
+	t_vec_real Q_step2 = Q_dir2 / t_real(Q_grid_y);
+	std::vector<t_mat> grid((Q_grid_x + 1) * (Q_grid_y + 1));
+	std::vector<t_S> grid_S((Q_grid_x + 1) * (Q_grid_y + 1));
 
 	// determine number of threads
 	if(num_threads == 0)
@@ -699,10 +699,10 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	std::vector<bool> degen_pairs(num_bands, false);  // max. band degeneracies
 	std::mutex mtx;
 
-	for(t_size i = 0; i < grid_x + 1; ++i)
-	for(t_size j = 0; j < grid_y + 1; ++j)
+	for(t_size i = 0; i < Q_grid_x + 1; ++i)
+	for(t_size j = 0; j < Q_grid_y + 1; ++j)
 	{
-		auto task = [i, j, grid_y, num_bands, eps, &grid, &grid_S, &degen_pairs,
+		auto task = [i, j, Q_grid_y, num_bands, eps, &grid, &grid_S, &degen_pairs,
 			&get_evecs, &Q_start, &Q_step1, &Q_step2, commutator, &mtx]() -> bool
 		{
 			t_vec_real Q = Q_start + Q_step1*t_real(i) + Q_step2*t_real(j);
@@ -718,8 +718,8 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 				degen_pairs[band] = degen_pairs[band] || degen_count > 1;
 			}
 
-			grid[i*(grid_y + 1) + j] = std::move(evecs);
-			grid_S[i*(grid_y + 1) + j] = std::move(S);
+			grid[i*(Q_grid_y + 1) + j] = std::move(evecs);
+			grid_S[i*(Q_grid_y + 1) + j] = std::move(S);
 			return true;
 		};  // task
 
@@ -741,14 +741,14 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		*groups = std::vector<t_size>(num_bands, 0);
 
 	// see equs. 3a & 3b in (Nakamura 2024)
-	for(t_size i0 = 0; i0 < grid_x; ++i0)
-	for(t_size j0 = 0; j0 < grid_y; ++j0)
+	for(t_size i0 = 0; i0 < Q_grid_x; ++i0)
+	for(t_size j0 = 0; j0 < Q_grid_y; ++j0)
 	{
 		std::array<const t_mat*, 4> loop{
-			&grid[i0*(grid_y + 1) + j0],
-			&grid[i0*(grid_y + 1) + j0 + 1],
-			&grid[(i0 + 1)*(grid_y + 1) + j0],
-			&grid[(i0 + 1)*(grid_y + 1) + j0 + 1]
+			&grid[i0*(Q_grid_y + 1) + j0],
+			&grid[i0*(Q_grid_y + 1) + j0 + 1],
+			&grid[(i0 + 1)*(Q_grid_y + 1) + j0],
+			&grid[(i0 + 1)*(Q_grid_y + 1) + j0 + 1]
 		};
 
 		// bands fully separated?
@@ -781,14 +781,14 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	}
 
 	// see equs. 3a & 3b in (Nakamura 2024)
-	for(t_size i0 = 0; i0 < grid_x; ++i0)
-	for(t_size j0 = 0; j0 < grid_y; ++j0)
+	for(t_size i0 = 0; i0 < Q_grid_x; ++i0)
+	for(t_size j0 = 0; j0 < Q_grid_y; ++j0)
 	{
 		std::array<const t_mat*, 4> loop{
-			&grid[i0*(grid_y + 1) + j0],
-			&grid[i0*(grid_y + 1) + j0 + 1],
-			&grid[(i0 + 1)*(grid_y + 1) + j0],
-			&grid[(i0 + 1)*(grid_y + 1) + j0 + 1]
+			&grid[i0*(Q_grid_y + 1) + j0],
+			&grid[i0*(Q_grid_y + 1) + j0 + 1],
+			&grid[(i0 + 1)*(Q_grid_y + 1) + j0],
+			&grid[(i0 + 1)*(Q_grid_y + 1) + j0 + 1]
 		};
 
 		// calculate chern numbers per group of magnon bands
@@ -824,7 +824,7 @@ template<class t_vec, class t_vec_real, class t_mat, class t_mat33_real, class t
 std::vector<t_real> thermal_hall_cond_fhs(
 	const std::function<std::tuple<t_mat, t_S>(const t_vec_real& Q, bool)>& get_evecs,
 	const t_vec_real& Q_start, const t_vec_real& Q_dir1, const t_vec_real& Q_dir2,
-	const std::vector<t_real>& Ts, t_size grid_x = 64, t_size grid_y = 64,
+	t_size Q_grid_x = 64, t_size Q_grid_y = 64, const std::vector<t_real>& Ts = { 10. },
 	t_real eps = std::numeric_limits<t_real>::epsilon(),
 	bool commutator = true, t_size num_threads = 0 /* automatic */)
 #ifndef SWIG  // TODO: remove this as soon as swig understands concepts
@@ -833,8 +833,8 @@ requires tl2::is_mat<t_mat> && tl2::is_mat<t_mat33_real> && tl2::is_vec<t_vec> &
 {
 	// grid
 	bool centre_Q = true;
-	t_vec_real Q_step1 = Q_dir1 / t_real(grid_x);
-	t_vec_real Q_step2 = Q_dir2 / t_real(grid_y);
+	t_vec_real Q_step1 = Q_dir1 / t_real(Q_grid_x);
+	t_vec_real Q_step2 = Q_dir2 / t_real(Q_grid_y);
 
 	// determine number of threads
 	if(num_threads == 0)
@@ -847,15 +847,15 @@ requires tl2::is_mat<t_mat> && tl2::is_mat<t_mat33_real> && tl2::is_vec<t_vec> &
 
 	t_pool pool{num_threads};
 	std::vector<t_taskptr> tasks;
-	tasks.reserve(grid_x);
+	tasks.reserve(Q_grid_x);
 
-	for(t_size i = 0; i < grid_x; ++i)
+	for(t_size i = 0; i < Q_grid_x; ++i)
 	{
-		auto task = [i, &Ts, &Q_start, &Q_step1, &Q_step2, centre_Q, grid_y, &get_evecs, eps, commutator]() -> t_vec
+		auto task = [i, &Ts, &Q_start, &Q_step1, &Q_step2, centre_Q, Q_grid_y, &get_evecs, eps, commutator]() -> t_vec
 		{
 			t_vec cond_part = tl2::zero<t_vec>(Ts.size());
 
-			for(t_size j = 0; j < grid_y; ++j)
+			for(t_size j = 0; j < Q_grid_y; ++j)
 			{
 				t_vec_real Q = Q_start + Q_step1*t_real(i) + Q_step2*t_real(j);
 				if(centre_Q)
@@ -896,7 +896,7 @@ requires tl2::is_mat<t_mat> && tl2::is_mat<t_mat33_real> && tl2::is_vec<t_vec> &
 
 					band = band_end;
 				}  // band
-			}  // grid_y
+			}  // Q_grid_y
 
 			return cond_part;
 		};  // task
@@ -904,7 +904,7 @@ requires tl2::is_mat<t_mat> && tl2::is_mat<t_mat33_real> && tl2::is_vec<t_vec> &
 		t_taskptr taskptr = std::make_shared<t_task>(task);
 		tasks.push_back(taskptr);
 		boost::asio::post(pool, [taskptr]() { (*taskptr)(); });
-	}  // grid_x
+	}  // Q_grid_x
 
 	std::vector<t_real> cond(Ts.size(), t_real(0));
 	for(t_taskptr& task : tasks)
@@ -1067,7 +1067,7 @@ MAGDYN_INST::CalcBerryCurvatures(
 MAGDYN_TEMPL
 t_vec MAGDYN_INST::CalcChernNumbers(
 	const t_vec3_real& Q_start, const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2,
-	t_size grid_x, t_size grid_y, std::vector<t_size> *groups, t_size num_threads) const
+	t_size Q_grid_x, t_size Q_grid_y, std::vector<t_size> *groups, t_size num_threads) const
 {
 	constexpr const int calc_method = 1;
 	constexpr const bool commutator = true;
@@ -1112,7 +1112,7 @@ t_vec MAGDYN_INST::CalcChernNumbers(
 		return chern_numbers_fhs<t_vec, t_vec3_real, t_mat, SofQE,
 			t_cplx, t_real, t_size>(
 				evec_func, Q_start, Q_dir1, Q_dir2,
-				grid_x, grid_y,
+				Q_grid_x, Q_grid_y,
 				m_eps, commutator, groups,
 				num_bands, num_threads);
 	}
@@ -1126,7 +1126,7 @@ t_vec MAGDYN_INST::CalcChernNumbers(
 MAGDYN_TEMPL
 std::vector<t_real> MAGDYN_INST::CalcThermalHallConductivity(
 	const t_vec3_real& Q_start, const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2,
-	const std::vector<t_real>& Ts, t_size grid_x, t_size grid_y, t_size num_threads) const
+	t_size Q_grid_x, t_size Q_grid_y, const std::vector<t_real>& Ts, t_size num_threads) const
 {
 	constexpr const bool commutator = true;
 	constexpr const bool use_site_phases = true;
@@ -1151,7 +1151,7 @@ std::vector<t_real> MAGDYN_INST::CalcThermalHallConductivity(
 	if(tl2::count_bz<t_vec3_real>(Q_dir1, Q_dir2, m_eps) == 0)
 	{
 		MAGDYN_CERR_OPT << "Magdyn error: "
-			<< "Thermal Hall calculation needs a full Brillouin zone."
+			<< "Thermal Hall conductivity calculation needs a full Brillouin zone."
 			<< std::endl;
 		return std::vector<t_real>{};
 	}
@@ -1161,8 +1161,8 @@ std::vector<t_real> MAGDYN_INST::CalcThermalHallConductivity(
 
 	return thermal_hall_cond_fhs<
 		t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
-			evec_func, Q_start, Q_dir1, Q_dir2, Ts,
-			grid_x, grid_y, m_eps, commutator, num_threads);
+			evec_func, Q_start, Q_dir1, Q_dir2, Q_grid_x, Q_grid_y,
+			Ts, m_eps, commutator, num_threads);
 }
 // --------------------------------------------------------------------
 

@@ -168,7 +168,7 @@ QWidget* TopologyDlg::CreateBerryCurvatureMapPanel()
 	m_num_Q_bcm[0]->setToolTip("Number of grid points along the first momentum axis.");
 	m_num_Q_bcm[1]->setToolTip("Number of grid points along the second momentum axis.");
 
-	static const char* hklPrefix[] = { "h = ", "k = ","l = ", };
+	static const char* hklPrefix[] = { "h = ", "k = ", "l = ", };
 	for(int i = 0; i < 3; ++i)
 	{
 		m_Q_origin_bcm[i]->setDecimals(4);
@@ -436,31 +436,6 @@ std::tuple<t_vec3_real, t_vec3_real, t_vec3_real> TopologyDlg::GetMapQVectors() 
 	});
 
 	return std::make_tuple(std::move(Q_origin), std::move(Q_dir_1), std::move(Q_dir_2));
-}
-
-
-
-/**
- * converts array indices to Q position
- */
-template<class t_vec3_real, class t_size = std::size_t>
-static t_vec3_real get_map_Q_from_indices(t_size idx1, t_size idx2,
-	const t_vec3_real& Q_origin, const t_vec3_real& Q_dir_1, const t_vec3_real& Q_dir_2,
-	t_size Q_count_1, t_size Q_count_2, bool centre_Q = true)
-{
-	t_vec3_real Q_step_1 = Q_dir_1 / t_real(Q_count_1 /*- 1*/);
-	t_vec3_real Q_step_2 = Q_dir_2 / t_real(Q_count_2 /*- 1*/);
-
-	t_real idx1_real = t_real(idx1);
-	t_real idx2_real = t_real(idx2);
-
-	if(centre_Q)
-	{
-		idx1_real += t_real(0.5);
-		idx2_real += t_real(0.5);
-	}
-
-	return Q_origin + Q_step_1*idx1_real + Q_step_2*idx2_real;
 }
 
 
