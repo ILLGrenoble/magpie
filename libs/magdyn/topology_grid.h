@@ -43,8 +43,8 @@
  * ----------------------------------------------------------------------------
  */
 
-#ifndef __MAGDYN_TOPO_FHS_H__
-#define __MAGDYN_TOPO_FHS_H__
+#ifndef __MAGDYN_TOPO_GRID_H__
+#define __MAGDYN_TOPO_GRID_H__
 
 #include <boost/asio.hpp>
 
@@ -73,7 +73,7 @@ template<class t_vec, class t_vec_real,
 	typename t_cplx = typename t_vec::value_type,
 	typename t_real = typename t_cplx::value_type,
 	typename t_size = std::size_t>
-std::tuple<t_vec, t_S, t_vec> berry_curvatures_fhs(
+std::tuple<t_vec, t_S, t_vec> berry_curvatures_grid(
 	const std::function<std::tuple<t_mat, t_S>(
 	const t_vec_real& Q, bool)>& get_evecs,
 	const t_vec_real& Q, const t_vec_real& Q_step1, const t_vec_real& Q_step2,
@@ -225,7 +225,7 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 template<class t_vec, class t_vec_real, class t_mat, class t_S,
 	typename t_cplx = typename t_vec::value_type, typename t_real = typename t_cplx::value_type,
 	typename t_size = std::size_t>
-t_vec chern_numbers_fhs(
+t_vec chern_numbers_grid(
 	const std::function<std::tuple<t_mat, t_S>(const t_vec_real& Q, bool)>& get_evecs,
 	const t_vec_real& Q_start, const t_vec_real& Q_dir1, const t_vec_real& Q_dir2,
 	t_size Q_grid_x = 64, t_size Q_grid_y = 64, bool commutator = true,
@@ -379,7 +379,7 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 template<class t_vec, class t_vec_real, class t_mat, class t_mat33_real, class t_S,
 	typename t_cplx = typename t_vec::value_type, typename t_real = typename t_cplx::value_type,
 	typename t_size = std::size_t>
-t_real thermal_hall_cond_single_fhs(
+t_real thermal_hall_cond_single_grid(
 	const std::function<std::tuple<t_mat, t_S>(const t_vec_real& Q, bool)>& get_evecs,
 	const t_vec_real& Q_start, const t_vec_real& Q_dir1, const t_vec_real& Q_dir2,
 	t_size Q_grid_x = 64, t_size Q_grid_y = 64, bool centre_Q = true, bool commutator = true,
@@ -402,7 +402,7 @@ requires tl2::is_mat<t_mat> && tl2::is_mat<t_mat33_real> && tl2::is_vec<t_vec> &
 				Q += Q_step1*t_real(0.5) + Q_step2*t_real(0.5);
 
 			std::vector<t_size> groups;
-			auto [ curvs, S, flux ] = berry_curvatures_fhs<
+			auto [ curvs, S, flux ] = berry_curvatures_grid<
 				t_vec, t_vec_real, t_mat, t_mat33_real, t_S, t_cplx, t_real, t_size>(
 					get_evecs, Q, Q_step1, Q_step2, centre_Q, commutator, eps, nullptr /*xtalB*/, &groups);
 
@@ -455,7 +455,7 @@ requires tl2::is_mat<t_mat> && tl2::is_mat<t_mat33_real> && tl2::is_vec<t_vec> &
 template<class t_vec, class t_vec_real, class t_mat, class t_mat33_real, class t_S,
 	typename t_cplx = typename t_vec::value_type, typename t_real = typename t_cplx::value_type,
 	typename t_size = std::size_t>
-std::vector<t_real> thermal_hall_cond_fhs(
+std::vector<t_real> thermal_hall_cond_grid(
 	const std::function<std::tuple<t_mat, t_S>(const t_vec_real& Q, bool)>& get_evecs,
 	const t_vec_real& Q_start, const t_vec_real& Q_dir1, const t_vec_real& Q_dir2,
 	t_size Q_grid_x = 64, t_size Q_grid_y = 64, bool centre_Q = true,
@@ -495,7 +495,7 @@ requires tl2::is_mat<t_mat> && tl2::is_mat<t_mat33_real> && tl2::is_vec<t_vec> &
 					Q += Q_step1*t_real(0.5) + Q_step2*t_real(0.5);
 
 				std::vector<t_size> groups;
-				auto [ curvs, S, flux ] = berry_curvatures_fhs<
+				auto [ curvs, S, flux ] = berry_curvatures_grid<
 					t_vec, t_vec_real, t_mat, t_mat33_real, t_S, t_cplx, t_real, t_size>(
 						get_evecs, Q, Q_step1, Q_step2, centre_Q, commutator, eps, nullptr /*xtalB*/, &groups);
 

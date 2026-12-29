@@ -55,7 +55,7 @@
 #include "magdyn.h"
 #include "topology_helpers.h"
 #include "topology_direct.h"
-#include "topology_fhs.h"
+#include "topology_grid.h"
 
 
 // --------------------------------------------------------------------
@@ -127,7 +127,7 @@ MAGDYN_INST::CalcBerryCurvatures(
 		}
 		else
 		{
-			return berry_curvatures_fhs<
+			return berry_curvatures_grid<
 				t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
 					evec_func, Q, Q_step1, Q_step2, centre_Q,
 					commutator, m_eps, &m_xtalB);
@@ -238,7 +238,7 @@ t_vec MAGDYN_INST::CalcChernNumbers(
 	{
 		const t_size num_bands = GetExpectedBandsCount();
 
-		return chern_numbers_fhs<t_vec, t_vec3_real, t_mat, SofQE,
+		return chern_numbers_grid<t_vec, t_vec3_real, t_mat, SofQE,
 			t_cplx, t_real, t_size>(
 				evec_func, Q_start, Q_dir1, Q_dir2,
 				Q_grid_x, Q_grid_y,
@@ -289,7 +289,7 @@ std::vector<t_real> MAGDYN_INST::CalcThermalHallConductivity(
 	auto evec_func = get_evecmat_func<t_mat, t_vec, t_vec3_real>(
 		this, static_cast<const std::vector<t_size>*>(nullptr), use_site_phases);
 
-	return thermal_hall_cond_fhs<
+	return thermal_hall_cond_grid<
 		t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
 			evec_func, Q_start, Q_dir1, Q_dir2, Q_grid_x, Q_grid_y,
 			centre_Q, commutator, Ts, m_eps, num_threads);
