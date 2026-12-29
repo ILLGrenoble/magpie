@@ -1,5 +1,5 @@
 /**
- * magnetic dynamics -- topological calculations
+ * magnetic dynamics -- grid-based topological calculations
  * @author Tobias Weber <tweber@ill.fr>
  * @date November 2024
  * @license GPLv3, see 'LICENSE' file
