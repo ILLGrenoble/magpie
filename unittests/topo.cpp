@@ -160,5 +160,14 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(test_magdyn_fm, t_real, t_types_real)
 	}
 
 
+	// analytical and numerical differentiation of H
+	for(const t_vec3_real& Q_dir : { Q_dir1, Q_dir2 })
+	{
+		t_vec3_real dQ = diff_eps * Q_dir;
+		t_mat dH_num = (magdyn.CalcHamiltonian(Q + dQ) - magdyn.CalcHamiltonian(Q - dQ)) / (t_real(2) * diff_eps);
+		BOOST_TEST(tl2::equals<t_mat>(magdyn.CalcHamiltonianDiff(Q, Q_dir), dH_num, eps));
+	}
+
+
 	std::cout << "================================================================================" << std::endl;
 }

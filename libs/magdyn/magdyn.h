@@ -456,6 +456,11 @@ public:
 	// @note a first version for a simplified ferromagnetic dispersion was based on (Heinsdorf 2021)
 	t_mat CalcHamiltonian(const t_vec3_real& Qvec) const;
 
+	// get the differentiated hamiltonian at the given momentum
+	// @note implements the formalism given by (Toth 2015)
+	t_mat CalcHamiltonianDiff(const t_vec3_real& Qvec, const t_vec3_real& dQ,
+		bool use_site_phases = false, const t_vec3_real* Qvec_central = nullptr) const;
+
 	// get the energies from a hamiltonian
 	// @note implements the formalism given by (Toth 2015)
 	SofQE CalcEnergiesFromHamiltonian(

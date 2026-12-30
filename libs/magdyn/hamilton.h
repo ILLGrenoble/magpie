@@ -344,6 +344,73 @@ t_mat MAGDYN_INST::CalcHamiltonian(const t_vec3_real& Qvec) const
 
 
 /**
+ * differentiated hamiltonian
+ * @see equations (11)-(15), (25)-(26), and (52) from (Toth 2015)
+ */
+MAGDYN_TEMPL
+t_mat MAGDYN_INST::CalcHamiltonianDiff(const t_vec3_real& Qvec, const t_vec3_real& dQ,
+	bool use_site_phases, const t_vec3_real* Qvec_central) const
+{
+	const t_size N = GetMagneticSitesCount();
+	if(N == 0)
+		return t_mat{};
+
+	// create the differentiated hamiltonian of equation (25) and (26) from (Toth 2015)
+	const t_size num_branches = 2*N;
+	t_mat dH = tl2::zero<t_mat>(num_branches, num_branches);
+
+	for(const ExchangeTerm& term : GetExchangeTerms())
+	{
+		const t_size i = term.site1_calc;
+		const t_size j = term.site2_calc;
+		if(i >= N || j >= N)
+			continue;
+
+		// equations (12) and (14) from (Toth 2015)
+		t_vec3_real dist_calc = term.dist_calc;
+		t_real dist_phase = tl2::inner<t_vec3_real>(dist_calc, Qvec);
+
+		const MagneticSite& s_i = GetMagneticSite(i);
+		const MagneticSite& s_j = GetMagneticSite(j);
+
+		if(use_site_phases)
+		{
+			dist_calc += s_j.pos_calc - s_i.pos_calc;
+			dist_phase += tl2::inner<t_vec3_real>(s_j.pos_calc - s_i.pos_calc, Qvec_central ? (*Qvec_central) : Qvec);
+		}
+
+		// equations (14), (12), (11), and (52) from (Toth 2015)
+		t_mat33 dJ_fourier = term.J_real * std::exp(m_phase_sign * s_imag * s_twopi * dist_phase);
+		dJ_fourier *= m_phase_sign * s_imag * s_twopi * tl2::inner<t_vec3_real>(dist_calc, dQ);
+		t_mat33 dJh_fourier = tl2::herm(dJ_fourier);
+
+		// get the pre-calculated u and v vectors for the commensurate case
+		const t_vec3& u_i  = s_i.trafo_plane_calc;
+		const t_vec3& u_j  = s_j.trafo_plane_calc;
+		const t_vec3& uc_i = s_i.trafo_plane_conj_calc;
+		const t_vec3& uc_j = s_j.trafo_plane_conj_calc;
+
+		// equation (26) from (Toth 2015)
+		t_real S_mag = 0.5 * std::sqrt(s_i.spin_mag_calc * s_j.spin_mag_calc);
+
+		dH(    i,     j) += S_mag * tl2::inner<t_vec3>(uc_i, dJ_fourier * uc_j);  // b_i+ b_j terms
+		dH(N + i, N + j) += S_mag * tl2::inner<t_vec3>(u_i,  dJ_fourier * u_j);   // b_i b_j+ terms
+		dH(    i, N + j) += S_mag * tl2::inner<t_vec3>(uc_i, dJ_fourier * u_j);   // b_i+ b_j+ terms
+
+		// symmetry: equation (15) from (Toth 2015)
+		dH(    j,     i) += S_mag * tl2::inner<t_vec3>(uc_j, dJh_fourier * uc_i); // b_j+ b_i terms
+		dH(N + j, N + i) += S_mag * tl2::inner<t_vec3>(u_j,  dJh_fourier * u_i);  // b_j b_i+ terms
+		dH(    j, N + i) += S_mag * tl2::inner<t_vec3>(uc_j, dJh_fourier * u_i);  // b_j+ b_i+ terms
+	}  // end of iteration over couplings
+
+	// equation (25) from (Toth 2015)
+	tl2::set_submat(dH, tl2::herm(tl2::submat(dH, 0, N, N, N)), N, 0);
+	return dH;
+}
+
+
+
+/**
  * get the energies from a hamiltonian
  * @note implements the formalism given by (Toth 2015)
  */
