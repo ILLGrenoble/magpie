@@ -344,7 +344,7 @@ t_mat MAGDYN_INST::CalcHamiltonian(const t_vec3_real& Qvec) const
 
 
 /**
- * differentiated hamiltonian
+ * get the differentiated hamiltonian, ∂H/∂Q, at the given momentum Q
  * @see equations (11)-(15), (25)-(26), and (52) from (Toth 2015)
  */
 MAGDYN_TEMPL

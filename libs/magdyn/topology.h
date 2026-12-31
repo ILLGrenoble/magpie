@@ -58,10 +58,10 @@
 #include "tlibs2/libs/phys.h"
 
 #include "magdyn.h"
-#include "topology_helpers.h"
-#include "topology_direct.h"
-#include "topology_grid.h"
-#include "topology_diff.h"
+#include "libs/topology/helpers.h"
+#include "libs/topology/direct.h"
+#include "libs/topology/grid.h"
+#include "libs/topology/diff.h"
 
 
 // --------------------------------------------------------------------

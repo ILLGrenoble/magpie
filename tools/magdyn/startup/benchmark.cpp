@@ -63,8 +63,16 @@ static bool benchmark(t_magdyn& magdyn,
 
 	//magdyn.CalcEnergies(h, k, l, false);
 	t_magdyn::SofQEs S = magdyn.CalcDispersion(h_start, k_start, l_start,
-		h_end, k_end, l_end, num_Qs, num_threads,
-		true, nullptr, &results_fkt);
+		h_end, k_end, l_end, num_Qs, num_threads, true, nullptr, &results_fkt);
+
+#ifdef _BENCHMARK_CHECK_
+		for(const auto& S : S)
+		for(const auto& EandS : S.E_and_S)
+		{
+			if(std::isnan(EandS.E) || std::isnan(EandS.S_perp_sum.real()))
+				std::cerr << "Error: Invalid result." << std::endl;
+		}
+#endif
 
 	return true;
 }

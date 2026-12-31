@@ -313,12 +313,26 @@ T polylog(T z, T order = 2, bool clamp01 = false, std::size_t maxiter = 256,
 {
 	T sum(0);
 
-	if constexpr(!is_complex<T>)
+	if constexpr(!tl2::is_complex<T>)
 	{
 		if(clamp01 && std::real(z) <= 0.)
 			return sum;
 		if(clamp01 && std::real(z) >= 1.)
 			z = 1.;
+
+		if(tl2::equals<T>(order, 2, eps) && tl2::equals<T>(z, 1, eps))
+		{
+			// special value at z = 1
+			// see: https://en.wikipedia.org/wiki/Polylogarithm#Dilogarithm
+			return tl2::pi<T>*tl2::pi<T>/T(6);
+		}
+		if(tl2::equals<T>(order, 2, eps) && z > T(0.5) && clamp01)
+		{
+			// Euler reflection for better performance and stability
+			// see: https://en.wikipedia.org/wiki/Polylogarithm#Dilogarithm
+			return tl2::pi<T>*tl2::pi<T>/T(6) - std::log(z)*std::log(T(1) - z)
+				- polylog<T, t_real>(T(1) - z, 2, clamp01, maxiter, eps);
+		}
 	}
 
 	for(std::size_t k = 1; k < maxiter; ++k)
