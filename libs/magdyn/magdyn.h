@@ -542,12 +542,12 @@ public:
 
 	std::tuple<t_vec, SofQE, t_vec /*chern_partial*/> CalcBerryCurvatures(
 	  const t_vec3_real& Q_start, const t_vec3_real& Q_step1, const t_vec3_real& Q_step2,
-		const std::vector<t_size>* perm = nullptr) const;
+		const std::vector<t_size>* perm = nullptr, int calc_method = -1) const;
 
 	t_vec CalcChernNumbers(
 		const t_vec3_real& Q_start, const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2,
 		t_size Q_grid_x = 64, t_size Q_grid_y = 64, std::vector<t_size> *groups = nullptr,
-		t_size num_threads = 0 /* automatic */) const;
+		t_size num_threads = 0 /* automatic */, int calc_method = -1) const;
 
 	std::vector<t_real> CalcThermalHallConductivity(
 		const t_vec3_real& Q_start, const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2,

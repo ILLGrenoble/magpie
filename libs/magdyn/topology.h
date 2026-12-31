@@ -21,6 +21,11 @@
  *                     https://doi.org/10.48550/arXiv.1106.1987
  *  - (Matsumoto 2014) R. Matsumoto, et al., Phys. Rev. B 89, 054420 (2014)
  *                     https://doi.org/10.1103/PhysRevB.89.054420
+ *  - (Bhowmick 2020) D. Bhowmick and P. Sengupta, Phys. Rev. B 101, 214403 (2020)
+ *                    https://doi.org/10.1103/PhysRevB.101.214403
+ *                    https://arxiv.org/abs/2001.07008
+ *  - (Kubo 1957) R. Kubo, J. Phys. Soc. Jpn. 12, pp. 570-586 (1957)
+ *                https://doi.org/10.1143/JPSJ.12.570
  *
  * @note Forked on 5-November-2024 from my privately developed "mathlibs" project (https://github.com/t-weber/mathlibs).
  * @desc For further references, see the 'LITERATURE' file.
@@ -56,6 +61,7 @@
 #include "topology_helpers.h"
 #include "topology_direct.h"
 #include "topology_grid.h"
+#include "topology_diff.h"
 
 
 // --------------------------------------------------------------------
@@ -96,9 +102,12 @@ MAGDYN_TEMPL
 std::tuple<t_vec, MAGDYN_TYPE::SofQE, t_vec>
 MAGDYN_INST::CalcBerryCurvatures(
 	const t_vec3_real& Q, const t_vec3_real& Q_step1, const t_vec3_real& Q_step2,
-	const std::vector<t_size>* perm) const
+	const std::vector<t_size>* perm, int calc_method) const
 {
-	constexpr const int calc_method = 1;
+	// select default method
+	if(calc_method < 0)
+		calc_method = 2;
+
 	constexpr const bool commutator = true;
 	constexpr const bool use_site_phases = true;
 	constexpr const bool centre_Q = true;
@@ -112,9 +121,9 @@ MAGDYN_INST::CalcBerryCurvatures(
 		return std::make_tuple(t_vec{}, MAGDYN_TYPE::SofQE{}, t_vec{});
 	}
 
-	auto calc = [this, &Q, &Q_step1, &Q_step2](const auto& evec_func)
+	auto calc = [this, &Q, &Q_step1, &Q_step2, calc_method](const auto& evec_func, int ord_sign = 0)
 	{
-		if constexpr(calc_method == 0)
+		if(calc_method == 0)
 		{
 			const t_real delta_diff = 1e-6, delta_int = 2e-2;
 			const t_size dim1 = 0, dim2 = 1;
@@ -125,12 +134,23 @@ MAGDYN_INST::CalcBerryCurvatures(
 					delta_diff, delta_int, dim1, dim2,
 					commutator, m_eps, &m_xtalB);
 		}
-		else
+		else if(calc_method == 1)
 		{
 			return berry_curvatures_grid<
 				t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
 					evec_func, Q, Q_step1, Q_step2, centre_Q,
 					commutator, m_eps, &m_xtalB);
+		}
+		else
+		{
+			auto dH_func = [this, ord_sign](const t_vec3_real& Q, const t_vec3_real& dQ) -> t_mat
+			{
+				return CalcHamiltonianDiff(Q + t_real(ord_sign)*GetOrderingWavevector(), dQ, use_site_phases, &Q);
+			};
+
+			return berry_curvatures_diff<
+				t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
+					evec_func, dH_func, Q, Q_step1, Q_step2, commutator, m_eps, &m_xtalB);
 		}
 	};
 
@@ -152,7 +172,7 @@ MAGDYN_INST::CalcBerryCurvatures(
 
 		std::tie(ord_curv[ord_idx], std::ignore, ord_flux[ord_idx]) =
 			calc(get_evecmat_func<t_mat, t_vec, t_vec3_real>(
-				this, static_cast<const std::vector<t_size>*>(nullptr), use_site_phases, ord_sign));
+				this, static_cast<const std::vector<t_size>*>(nullptr), use_site_phases, ord_sign), ord_sign);
 
 		// invalid
 		if(ord_curv[ord_idx].size() != ord_flux[ord_idx].size())
@@ -165,7 +185,7 @@ MAGDYN_INST::CalcBerryCurvatures(
 
 	t_vec curv = tl2::zero<t_vec>(num_bands);
 	t_vec flux = tl2::zero<t_vec>(num_bands);
-	t_size ord_band[3] = { 0, 0, 0 };
+	t_size ord_band[] = { 0, 0, 0 };
 	for(t_size band = 0; band < num_bands; ++band)
 	{
 		t_size ord_idx = S.E_and_S[band].ordering_sign < 0 ? 2 : (S.E_and_S[band].ordering_sign > 0 ? 1 : 0);
@@ -196,11 +216,15 @@ MAGDYN_INST::CalcBerryCurvatures(
 MAGDYN_TEMPL
 t_vec MAGDYN_INST::CalcChernNumbers(
 	const t_vec3_real& Q_start, const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2,
-	t_size Q_grid_x, t_size Q_grid_y, std::vector<t_size> *groups, t_size num_threads) const
+	t_size Q_grid_x, t_size Q_grid_y, std::vector<t_size> *groups,
+	t_size num_threads, int calc_method) const
 {
-	constexpr const int calc_method = 1;
+	// select default method
+	if(calc_method < 0)
+		calc_method = 2;
+
 	constexpr const bool commutator = true;
-	constexpr const bool use_site_phases = (calc_method != 0);
+	const bool use_site_phases = (calc_method != 0);
 
 	//SetUniteDegenerateEnergies(false);
 	if(m_unite_degenerate_energies)
@@ -222,7 +246,7 @@ t_vec MAGDYN_INST::CalcChernNumbers(
 	std::vector<t_size> *perm = nullptr;
 	auto evec_func = get_evecmat_func<t_mat, t_vec, t_vec3_real>(this, perm, use_site_phases);
 
-	if constexpr(calc_method == 0)
+	if(calc_method == 0)
 	{
 		const t_real delta_diff = 1e-6;
 		const t_real delta_int = 1e-2;

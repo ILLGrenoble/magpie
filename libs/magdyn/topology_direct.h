@@ -64,8 +64,7 @@ namespace magdyn {
  * @see https://en.wikipedia.org/wiki/Berry_connection_and_curvature
  */
 template<class t_vec, class t_vec_real, class t_mat, class t_S,
-	typename t_cplx = typename t_vec::value_type,
-	typename t_real = typename t_cplx::value_type,
+	typename t_cplx = typename t_vec::value_type, typename t_real = typename t_cplx::value_type,
 	typename t_size = std::size_t>
 std::tuple<std::vector<t_vec>, t_S> berry_connections(
 	const std::function<std::tuple<t_mat, t_S>(const t_vec_real& Q, bool)>& get_evecs,
@@ -144,10 +143,8 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
  * @see equ. 8 in (McClarty 2022)
  * @see https://en.wikipedia.org/wiki/Berry_connection_and_curvature
  */
-template<class t_vec, class t_vec_real,
-	class t_mat, class t_mat33_real, class t_S,
-	typename t_cplx = typename t_vec::value_type,
-	typename t_real = typename t_cplx::value_type,
+template<class t_vec, class t_vec_real, class t_mat, class t_mat33_real, class t_S,
+	typename t_cplx = typename t_vec::value_type, typename t_real = typename t_cplx::value_type,
 	typename t_size = std::size_t>
 std::tuple<t_vec, t_S, t_vec> berry_curvatures(
 	const std::function<std::tuple<t_mat, t_S>(
@@ -165,7 +162,7 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	assert(Q.size() == 3);
 
 	const auto [ evecs, S ] = get_evecs(Q, commutator);
-	t_size BANDS = evecs.size2();
+	const t_size BANDS = evecs.size2();
 
 	t_vec curvatures = tl2::zero<t_vec>(BANDS);
 	t_vec berry_flux = tl2::zero<t_vec>(BANDS);
@@ -226,10 +223,8 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
  * @see equ. 9 in (McClarty 2022)
  * @see https://en.wikipedia.org/wiki/Berry_connection_and_curvature
  */
-template<class t_vec, class t_vec_real,
-	class t_mat, class t_mat33_real, class t_S,
-	typename t_cplx = typename t_vec::value_type,
-	typename t_real = typename t_cplx::value_type,
+template<class t_vec, class t_vec_real, class t_mat, class t_mat33_real, class t_S,
+	typename t_cplx = typename t_vec::value_type, typename t_real = typename t_cplx::value_type,
 	typename t_size = std::size_t>
 t_vec chern_numbers(
 	const std::function<std::tuple<t_mat, t_S>(const t_vec_real& Q, bool)>& get_evecs,

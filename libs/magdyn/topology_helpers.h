@@ -48,9 +48,11 @@
 
 #include <numeric>
 #include <limits>
+#include <cmath>
 
 #include "tlibs2/libs/algos.h"
 #include "tlibs2/libs/phys.h"
+#include "tlibs2/libs/maths.h"
 
 
 
@@ -64,6 +66,40 @@ template<class t_cplx, class t_real = typename t_cplx::value_type>
 requires tl2::is_complex<t_cplx>
 #endif
 constexpr const t_cplx g_invalid = t_cplx{ std::numeric_limits<t_real>::quiet_NaN(), std::numeric_limits<t_real>::quiet_NaN() };
+
+
+
+/**
+ * get degenerate magnon band groups
+ */
+template<class t_mat, class t_S, class t_real = double, class t_size = std::size_t>
+std::vector<t_size> band_groups(const t_mat& berry_dot,
+	const t_S& S, t_real eps = std::numeric_limits<t_real>::epsilon())
+#ifndef SWIG  // TODO: remove this as soon as swig understands concepts
+requires tl2::is_mat<t_mat>
+#endif
+{
+	t_size BANDS = berry_dot.size1();
+	std::vector<t_size> groups(BANDS, 0);
+
+	for(t_size band = 0; band < BANDS; ++band)
+	{
+		groups[band] = band;
+
+		for(t_size band2 = 0; band2 < band; ++band2)
+		{
+			if(std::signbit(std::real(berry_dot(band, band))) != std::signbit(std::real(berry_dot(band2, band2))))
+				continue;
+			if(!tl2::equals_0<t_real>(S.E_and_S[band].E - S.E_and_S[band2].E, eps))
+				continue;
+
+			groups[band] = groups[band2];
+			break;
+		}
+	}
+
+	return groups;
+};
 
 
 
@@ -218,7 +254,7 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		typename t_magdyn::SofQE S;
 		if(ord_sign)
 		{
-			t_vec_real Q_ord = Q + magdyn->GetOrderingWavevector() * t_real(*ord_sign);
+			t_vec_real Q_ord = Q + t_real(*ord_sign)*magdyn->GetOrderingWavevector();
 			S = magdyn->CalcEnergiesFromHamiltonian(magdyn->CalcHamiltonian(Q_ord), Q_ord, false, &Q);
 		}
 		else

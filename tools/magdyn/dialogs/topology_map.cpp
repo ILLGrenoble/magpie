@@ -558,7 +558,7 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 			const t_vec3_real Q = get_map_Q_from_indices<t_vec3_real>(
 			  Q_idx_1, Q_idx_2, Q_origin, Q_dir_1, Q_dir_2, Q_count_1, Q_count_2, centre_Q);
 
-			auto [curvatures, S, flux_partial] = dyn.CalcBerryCurvatures(Q, Q_step_1, Q_step_2);
+			auto [curvatures, S, flux_partial] = dyn.CalcBerryCurvatures(Q, Q_step_1, Q_step_2, nullptr, g_topo_calc_method);
 			if(only_creation)
 			{
 				const t_size num_bands = S.E_and_S.size();
@@ -645,7 +645,7 @@ void TopologyDlg::CalculateBerryCurvatureMap()
 			Q_origin, Q_dir_1, Q_dir_2,  // path
 			Q_count_1, Q_count_2,        // dims
 			&m_chern_groups_bcm,
-			g_num_threads);
+			g_num_threads, g_topo_calc_method);
 	}
 
 	stopwatch.stop();

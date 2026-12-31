@@ -101,6 +101,9 @@ extern unsigned int g_cholesky_maxtries;
 extern t_real g_cholesky_delta;
 extern int g_cholesky_fail_when_wrong;
 
+// settings for topology calculations
+extern int g_topo_calc_method;  // 0: direct, 1: grid, 2: diff
+
 // brillouin zone calculation settings
 extern unsigned int g_bz_calc_order;
 extern unsigned int g_bz_draw_order;
@@ -152,7 +155,7 @@ extern int g_fail_on_gl_error;
 // ----------------------------------------------------------------------------
 #include "dialogs/settings.h"
 
-constexpr std::array<SettingsVariable, 25> g_settingsvariables
+constexpr std::array<SettingsVariable, 26> g_settingsvariables
 {{
 	// threads
 	{
@@ -194,6 +197,13 @@ constexpr std::array<SettingsVariable, 25> g_settingsvariables
 		.key = "cholesky_fail_wrong",
 		.value = &g_cholesky_fail_when_wrong,
 		.editor = SettingsVariableEditor::YESNO,
+	},
+
+	// settings for topology calculations
+	{
+		.description = "Topology calculation method.",
+		.key = "topo_calc_method",
+		.value = &g_topo_calc_method,
 	},
 
 	// settings for brillouin zone calculation

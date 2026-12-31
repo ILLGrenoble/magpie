@@ -59,6 +59,9 @@ unsigned int g_cholesky_maxtries = 16;
 t_real g_cholesky_delta = 0.0025;  // meV
 int g_cholesky_fail_when_wrong = 1;
 
+// settings for topology calculations
+int g_topo_calc_method = 2;  // 0: direct, 1: grid, 2: diff
+
 // brillouin zone calculation settings
 unsigned int g_bz_calc_order = 4;
 unsigned int g_bz_draw_order = 4;

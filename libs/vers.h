@@ -30,8 +30,8 @@
 
 
 // tool version numbers
-#define MAGCORE_VER "2.11"    // corresponds to takin version
-#define MAGPIE_VER  "1.3"
+#define MAGPIE_VER  "1.3.2"
+#define MAGCORE_VER "3.0"    // corresponding takin version
 
 
 #endif

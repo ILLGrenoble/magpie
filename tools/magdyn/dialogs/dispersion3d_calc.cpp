@@ -307,7 +307,7 @@ void Dispersion3DDlg::Calculate()
 			{
 				// TODO: the plotter numbers bands by energy but the berry curvature calculator tracks band crossings
 				std::tie(curvs, _S, std::ignore) = dyn.CalcBerryCurvatures(
-					Q, Q_dir_1 / t_real(m_Q_count_1), Q_dir_2 / t_real(m_Q_count_2));
+					Q, Q_dir_1 / t_real(m_Q_count_1), Q_dir_2 / t_real(m_Q_count_2), nullptr, g_topo_calc_method);
 				S_already_calculated = true;
 			}
 

@@ -68,14 +68,11 @@ namespace magdyn {
  * @see equ. 8 in (McClarty 2022)
  * @see https://en.wikipedia.org/wiki/Berry_connection_and_curvature
  */
-template<class t_vec, class t_vec_real,
-	class t_mat, class t_mat33_real, class t_S,
-	typename t_cplx = typename t_vec::value_type,
-	typename t_real = typename t_cplx::value_type,
+template<class t_vec, class t_vec_real, class t_mat, class t_mat33_real, class t_S,
+	typename t_cplx = typename t_vec::value_type, typename t_real = typename t_cplx::value_type,
 	typename t_size = std::size_t>
 std::tuple<t_vec, t_S, t_vec> berry_curvatures_grid(
-	const std::function<std::tuple<t_mat, t_S>(
-	const t_vec_real& Q, bool)>& get_evecs,
+	const std::function<std::tuple<t_mat, t_S>(const t_vec_real& Q, bool)>& get_evecs,
 	const t_vec_real& Q, const t_vec_real& Q_step1, const t_vec_real& Q_step2,
 	bool centre_Q = true, bool commutator = true,
 	t_real eps = std::numeric_limits<t_real>::epsilon(),
@@ -88,12 +85,12 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	assert(Q.size() == 3);
 
 	const auto [ evecs, S ] = get_evecs(Q, commutator);
-	t_size BANDS = evecs.size2();
+	const t_size BANDS = evecs.size2();
 
 	t_vec curvatures = tl2::zero<t_vec>(BANDS);
 	t_vec berry_flux = tl2::zero<t_vec>(BANDS);
 
-	if(BANDS == 0)
+	if(BANDS == 0 || S.E_and_S.size() != BANDS)
 		return std::make_tuple(curvatures, S, t_vec{});
 
 	t_real Q_area = xtalB
@@ -201,8 +198,8 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 
 		for(t_size band2 = band; band2 < band + degen_bands[band]; ++band2)
 		{
-			berry_flux[band2] = curv /*/ t_real(num_degen_bands)*/;
-			curvatures[band2] = (curv / Q_area /*/ t_real(num_degen_bands)*/);
+			berry_flux[band2] = curv;
+			curvatures[band2] = curv / Q_area;
 			if(groups)
 				(*groups)[band2] = band;
 		}

@@ -753,7 +753,7 @@ void TopologyDlg::CalculateBerryCurvature()
 			data_bc.momentum = Q;
 			typename t_magdyn::SofQE S;
 			std::tie(data_bc.curvatures, S, std::ignore) = dyn.CalcBerryCurvatures(
-				Q, Q_step1, Q_step2, perm);
+				Q, Q_step1, Q_step2, perm, g_topo_calc_method);
 			t_size num_bands = data_bc.curvatures.size();
 			data_bc.energies.reserve(num_bands);
 			data_bc.weights.reserve(num_bands);
