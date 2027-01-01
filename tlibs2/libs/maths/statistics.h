@@ -412,8 +412,7 @@ T chi2_nd(const t_func& func,
 template<class t_real = double>
 t_real log_nfac(t_real n)
 {
-	const t_real twopi = t_real(2) * pi<t_real>;
-	return n*std::log(n) - n + std::log(twopi*t_real(n)) / t_real(2);
+	return n*std::log(n) - n + std::log(twopi<t_real>*t_real(n)) / t_real(2);
 }
 
 

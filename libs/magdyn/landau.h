@@ -80,8 +80,6 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec3_real>
 	const t_real phase_sign = mag.GetPhaseSign();
 
 	constexpr const t_cplx imag(0., 1.);
-	constexpr const t_real twopi = t_real(2) * tl2::pi<t_real>;
-
 	t_mat F = tl2::zero<t_mat>(N*3, N*3);
 
 	// Q-independent parts
@@ -106,7 +104,7 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec3_real>
 	{
 		const MagneticSite& s = mag.GetMagneticSite(site_idx);
 		phases.emplace_back(
-			std::exp(-phase_sign * imag * twopi *
+			std::exp(-phase_sign * imag * tl2::twopi<t_real> *
 				tl2::inner<t_vec3_real>(s.pos_calc, Qvec)));
 	}
 

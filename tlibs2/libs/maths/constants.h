@@ -64,6 +64,8 @@ namespace tl2 {
 	template<typename T = double> constexpr T pi{M_PI};
 #endif
 
+template<typename T = double> constexpr T twopi{T(2) * tl2::pi<T>};
+
 template<typename INT = int> bool is_even(INT i) { return (i%2 == 0); }
 template<typename INT = int> bool is_odd(INT i) { return !is_even<INT>(i); }
 

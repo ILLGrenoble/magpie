@@ -111,7 +111,7 @@ std::tuple<T, T> uv_to_sph(T u, T v)
 requires is_scalar<T>
 {
 	std::tie(u, v) = uv_mod(u, v);
-	T phi = T(2)*pi<T>*u - pi<T>;
+	T phi = twopi<T>*u - pi<T>;
 
 	T c = T(2)*v - T(1);
 	c = std::clamp<T>(c, -1., 1.);
@@ -130,7 +130,7 @@ template<class T = double>
 std::tuple<T, T> sph_to_uv(T phi, T theta)
 requires is_scalar<T>
 {
-	T u = (phi + pi<T>) / (T(2) * pi<T>);
+	T u = (phi + pi<T>) / twopi<T>;
 	T v = (std::cos(theta) + T(1)) / T(2);
 
 	return std::make_tuple(u, v);

@@ -553,6 +553,11 @@ public:
 		const t_vec3_real& Q_start, const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2,
 		t_size Q_grid_x = 64, t_size Q_grid_y = 64, const std::vector<t_real>& Ts = { 10. },
 		t_size num_threads = 0 /* automatic */) const;
+
+	std::vector<t_vec3_real> CalcThermalHallConductivity3d(const t_vec3_real& Q_start,
+		const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2, const t_vec3_real& Q_dir3,
+		t_size Q_grid_x = 32, t_size Q_grid_y = 32, t_size Q_grid_z = 32,
+		const std::vector<t_real>& Ts = { 10. }, t_size num_threads = 0 /* automatic */) const;
 	// --------------------------------------------------------------------
 
 
@@ -746,7 +751,6 @@ private:
 
 	// constants
 	static constexpr const t_cplx s_imag { t_real(0), t_real(1) };
-	static constexpr const t_real s_twopi { t_real(2)*tl2::pi<t_real> };
 	static constexpr const std::array<std::string_view, 3> g_comp_names{{ "x", "y", "z" }};
 
 	static t_size increment_magffacts_version()

@@ -108,7 +108,7 @@ requires is_scalar<t_num>
  * mod operation, keeping result positive
  */
 template<class t_real>
-t_real mod_pos(t_real val, t_real tomod = t_real{2}*pi<t_real>)
+t_real mod_pos(t_real val, t_real tomod = twopi<t_real>)
 requires is_scalar<t_real>
 {
 	val = std::fmod(val, tomod);
@@ -123,7 +123,7 @@ requires is_scalar<t_real>
  * mod operation, keeping result in range [ -tomod/2, tomod/2 ]
  */
 template<class t_real>
-t_real mod_posneg(t_real val, t_real tomod = t_real{2}*pi<t_real>)
+t_real mod_posneg(t_real val, t_real tomod = twopi<t_real>)
 requires is_scalar<t_real>
 {
 	t_real halfrange = tomod/t_real{2};
@@ -137,7 +137,7 @@ requires is_scalar<t_real>
 template<class T>
 bool angle_equals(T t1, T t2,
 	T eps = std::numeric_limits<T>::epsilon(),
-	T tomod = T{2}*pi<T>)
+	T tomod = twopi<T>)
 requires is_scalar<T>
 {
 	t1 = mod_pos<T>(t1, tomod);
@@ -316,25 +316,25 @@ bool is_in_linear_range(T dStart, T dStop, T dPoint)
 template<class T = double>
 bool is_in_angular_range(T dStart, T dRange, T dAngle)
 {
-	if(dStart < T(0)) dStart += T(2)*pi<T>;
-	if(dAngle < T(0)) dAngle += T(2)*pi<T>;
+	if(dStart < T(0)) dStart += twopi<T>;
+	if(dAngle < T(0)) dAngle += twopi<T>;
 
-	dStart = std::fmod(dStart, T(2)*pi<T>);
-	dAngle = std::fmod(dAngle, T(2)*pi<T>);
+	dStart = std::fmod(dStart, twopi<T>);
+	dAngle = std::fmod(dAngle, twopi<T>);
 
 	T dStop = dStart + dRange;
 
 
 	// if the end point is contained in the circular range
-	if(dStop < T(2)*pi<T>)
+	if(dStop < twopi<T>)
 	{
 		return is_in_linear_range<T>(dStart, dStop, dAngle);
 	}
 	// else end point wraps around
 	else
 	{
-		return is_in_linear_range<T>(dStart, T(2)*pi<T>, dAngle) ||
-			is_in_linear_range<T>(T(0), dRange-(T(2)*pi<T>-dStart), dAngle);
+		return is_in_linear_range<T>(dStart, twopi<T>, dAngle) ||
+			is_in_linear_range<T>(T(0), dRange-(twopi<T>-dStart), dAngle);
 	}
 }
 

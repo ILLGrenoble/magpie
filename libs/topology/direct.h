@@ -211,7 +211,7 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		curvatures[band] = curv / Q_area;
 	}
 
-	berry_flux /= t_real(2) * tl2::pi<t_real>;
+	berry_flux /= tl2::twopi<t_real>;
 	return std::make_tuple(curvatures, S, berry_flux);
 }
 
@@ -265,7 +265,7 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	}
 
 	t_size num_bz = std::max(tl2::count_bz<t_vec_real>(Q_dir1, Q_dir2, eps), t_size(1));
-	chern_nums /= t_real(2) * tl2::pi<t_real> * t_real(num_bz);
+	chern_nums /= tl2::twopi<t_real> * t_real(num_bz);
 
 	// should be integers
 	return chern_nums;

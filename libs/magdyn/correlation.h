@@ -227,8 +227,8 @@ bool MAGDYN_INST::CalcCorrelationsFromHamiltonian(MAGDYN_TYPE::SofQE& S) const
 		// evaluate form factor expression
 		magffacts[ffact_idx].register_var("Q", Q_abs);
 		magffacts[ffact_idx].register_var("Q2", Q_abs*Q_abs);
-		magffacts[ffact_idx].register_var("s", Q_abs / (2.*s_twopi));
-		magffacts[ffact_idx].register_var("s2", std::pow(Q_abs / (2.*s_twopi), 2.));
+		magffacts[ffact_idx].register_var("s", Q_abs / (2.*tl2::twopi<t_real>));
+		magffacts[ffact_idx].register_var("s2", std::pow(Q_abs / (2.*tl2::twopi<t_real>), 2.));
 		ffacts.push_back(magffacts[ffact_idx].eval_noexcept());
 
 		//std::cout << "ffact(Q = |" << S.Q_central_rlu << "| rlu = " << Q_abs << " / A) = " << ffacts[ffact_idx] << std::endl;
@@ -244,7 +244,7 @@ bool MAGDYN_INST::CalcCorrelationsFromHamiltonian(MAGDYN_TYPE::SofQE& S) const
 	{
 		const MagneticSite& s_i = GetMagneticSite(i);
 
-		phases[i] = std::exp(-m_phase_sign * s_imag * s_twopi *
+		phases[i] = std::exp(-m_phase_sign * s_imag * tl2::twopi<t_real> *
 			tl2::inner<t_vec3_real>(s_i.pos_calc, S.Q_central_rlu));
 
 		// magnetic form factor for site i

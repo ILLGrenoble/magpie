@@ -451,7 +451,7 @@ t_angle<Sys, T> calc_tas_a1(const t_wavenumber<Sys, T>& k,
 	const t_length<Sys, T>& d, bool bPosSense = true)
 {
 	const T order = T(1.);
-	t_length<Sys, T> lam = T(2.)*pi<T> / k;
+	t_length<Sys, T> lam = twopi<T> / k;
 	auto dS = order*lam/(T(2.)*d);
 	if(std::abs(T(dS)) > T(1))
 		throw std::runtime_error("Invalid twotheta angle.");
@@ -494,7 +494,7 @@ t_wavenumber<Sys, T> calc_tas_k(const t_angle<Sys, T>& _theta,
 
 	// https://en.wikipedia.org/wiki/Bragg%27s_law
 	t_length<Sys, T> lam = T(2.)*d/order * units::sin(theta);
-	t_wavenumber<Sys, T> k = T(2.)*pi<T> / lam;
+	t_wavenumber<Sys, T> k = twopi<T> / lam;
 
 	return k;
 }
@@ -905,7 +905,7 @@ t_freq<Sys, T> vsel_freq(const t_length<Sys, T>& lam,
 	const t_length<Sys, T>& len, const t_angle<Sys, T>& twist)
 {
 	// https://en.wikiversity.org/wiki/De_Broglie_wavelength
-	t_wavenumber<Sys, T> k = T(2.)*pi<T> / lam;
+	t_wavenumber<Sys, T> k = twopi<T> / lam;
 	t_velocity<Sys, T> v_n = hbar<T>*k / m_n<T>;
 
 	return v_n*twist / (len * radian<T>);
@@ -921,7 +921,7 @@ t_length<Sys, T> vsel_len(const t_length<Sys, T>& lam,
 	const t_freq<Sys, T>& om, const t_angle<Sys, T>& twist)
 {
 	// https://en.wikiversity.org/wiki/De_Broglie_wavelength
-	t_wavenumber<Sys, T> k = T(2.)*pi<T> / lam;
+	t_wavenumber<Sys, T> k = twopi<T> / lam;
 	t_velocity<Sys, T> v_n = hbar<T>*k / m_n<T>;
 
 	return v_n*twist / (om * radian<T>);
@@ -937,7 +937,7 @@ t_angle<Sys, T> vsel_twist(const t_length<Sys, T>& lam,
 	const t_freq<Sys, T>& om, const t_length<Sys, T>& len)
 {
 	// https://en.wikiversity.org/wiki/De_Broglie_wavelength
-	t_wavenumber<Sys, T> k = T(2.)*pi<T> / lam;
+	t_wavenumber<Sys, T> k = twopi<T> / lam;
 	t_velocity<Sys, T> v_n = hbar<T>*k / m_n<T>;
 
 	return  (len * om * radian<T>) / v_n;
@@ -954,7 +954,7 @@ t_length<Sys, T> vsel_lam(const t_angle<Sys, T>& twist,
 {
 	t_velocity<Sys, T> v_n = (len * om * radian<T>) / twist;
 	t_wavenumber<Sys, T> k = m_n<T>*v_n/hbar<T>;
-	t_length<Sys, T> lam = T(2.)*pi<T> / k;
+	t_length<Sys, T> lam = twopi<T> / k;
 
 	return lam;
 }
@@ -1477,7 +1477,7 @@ T eff_magnetons(T gJ, T J)
 // helper functions
 // ----------------------------------------------------------------------------
 /**
- * get the number of full brillouin zones in the range
+ * get the number of full 2d brillouin zones in the range
  * (returns 0 if only a fraction is given)
  */
 template<class t_vec, class t_real = typename t_vec::value_type>
@@ -1498,6 +1498,30 @@ requires is_vec<t_vec>
 	for(std::size_t i = 0; i < Qdir3.size(); ++i)
 		gcd = std::gcd(gcd, std::size_t(Qdir3[i]));
 	return gcd;
+}
+
+
+
+/**
+ * get the number of full 3d brillouin zones in the range
+ * (returns 0 if only a fraction is given)
+ */
+template<class t_vec, class t_real = typename t_vec::value_type>
+std::pair<std::size_t, bool> count_bz(const t_vec& Qdir1, const t_vec& Qdir2, const t_vec& Qdir3,
+	t_real eps = std::numeric_limits<t_real>::epsilon())
+requires is_vec<t_vec>
+{
+	t_vec Qdir1_rd = tl2::round(Qdir1);
+	t_vec Qdir2_rd = tl2::round(Qdir2);
+	t_vec Qdir3_rd = tl2::round(Qdir3);
+
+	if(!tl2::equals<t_vec>(Qdir1, Qdir1_rd, eps)
+		|| !tl2::equals<t_vec>(Qdir2, Qdir2_rd, eps)
+		|| !tl2::equals<t_vec>(Qdir3, Qdir3_rd, eps))
+		return std::make_pair(0, true);
+
+	t_real volume = tl2::inner(Qdir1_rd, tl2::cross(Qdir2_rd, Qdir3_rd));
+	return std::make_pair(std::size_t(std::abs(std::round(volume))), volume >= 0.);
 }
 // ----------------------------------------------------------------------------
 

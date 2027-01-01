@@ -274,7 +274,7 @@ t_vec MAGDYN_INST::CalcChernNumbers(
 
 
 /**
- * thermal hall conductivity
+ * thermal hall conductivity for a 2d surface
  */
 MAGDYN_TEMPL
 std::vector<t_real> MAGDYN_INST::CalcThermalHallConductivity(
@@ -297,7 +297,7 @@ std::vector<t_real> MAGDYN_INST::CalcThermalHallConductivity(
 	if(IsIncommensurate())
 	{
 		MAGDYN_CERR_OPT << "Magdyn error: "
-			<< "Thermal Hall calculation is not yet supported for incommensurate order."
+			<< "Thermal Hall conductivity calculation is not yet supported for incommensurate order."
 			<< std::endl;
 		return std::vector<t_real>{};
 	}
@@ -317,6 +317,55 @@ std::vector<t_real> MAGDYN_INST::CalcThermalHallConductivity(
 		t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
 			evec_func, Q_start, Q_dir1, Q_dir2, Q_grid_x, Q_grid_y,
 			centre_Q, commutator, Ts, m_eps, num_threads);
+}
+
+
+
+/**
+ * thermal hall conductivity for a 3d volume
+ */
+MAGDYN_TEMPL
+std::vector<MAGDYN_TYPE::t_vec3_real> MAGDYN_INST::CalcThermalHallConductivity3d(const t_vec3_real& Q_start,
+	const t_vec3_real& Q_dir1, const t_vec3_real& Q_dir2, const t_vec3_real& Q_dir3,
+	t_size Q_grid_x, t_size Q_grid_y, t_size Q_grid_z,
+	const std::vector<t_real>& Ts, t_size num_threads) const
+{
+	constexpr const bool centre_Q = true;
+	constexpr const bool commutator = true;
+	constexpr const bool use_site_phases = true;
+
+	//SetUniteDegenerateEnergies(false);
+	if(m_unite_degenerate_energies)
+	{
+		MAGDYN_CERR_OPT << "Magdyn error: "
+			<< "Merging of degeneracies has to be disabled for topological calculations."
+			<< std::endl;
+		return std::vector<t_vec3_real>{};
+	}
+
+	if(IsIncommensurate())
+	{
+		MAGDYN_CERR_OPT << "Magdyn error: "
+			<< "Thermal Hall conductivity calculation is not yet supported for incommensurate order."
+			<< std::endl;
+		return std::vector<t_vec3_real>{};
+	}
+
+	if(tl2::count_bz<t_vec3_real>(Q_dir1, Q_dir2, Q_dir3, m_eps).first == 0)
+	{
+		MAGDYN_CERR_OPT << "Magdyn error: "
+			<< "Thermal Hall conductivity calculation needs a full Brillouin zone."
+			<< std::endl;
+		return std::vector<t_vec3_real>{};
+	}
+
+	auto evec_func = get_evecmat_func<t_mat, t_vec, t_vec3_real>(
+		this, static_cast<const std::vector<t_size>*>(nullptr), use_site_phases);
+
+	return thermal_hall_cond_grid_3d<
+		t_vec, t_vec3_real, t_mat, t_mat33_real, SofQE, t_cplx, t_real, t_size>(
+			evec_func, Q_start, Q_dir1, Q_dir2, Q_dir3, Q_grid_x, Q_grid_y, Q_grid_z,
+			centre_Q, commutator, Ts, m_eps, &m_xtalB, num_threads);
 }
 // --------------------------------------------------------------------
 

@@ -130,9 +130,9 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 		? tl2::norm(tl2::cross(*xtalB * Q_step1, *xtalB * Q_step2))
 		: tl2::norm(tl2::cross(Q_step1, Q_step2));
 	if(tl2::equals_0(Q_area, eps*eps))
-		return std::make_tuple(tl2::create_init<t_vec>(BANDS, g_invalid<t_cplx>), S, berry_flux / (t_real(2) * tl2::pi<t_real>));
+		return std::make_tuple(tl2::create_init<t_vec>(BANDS, g_invalid<t_cplx>), S, berry_flux / tl2::twopi<t_real>);
 
-	return std::make_tuple(berry_flux / Q_area, S, berry_flux / (t_real(2) * tl2::pi<t_real>));
+	return std::make_tuple(berry_flux / Q_area, S, berry_flux / tl2::twopi<t_real>);
 }
 
 

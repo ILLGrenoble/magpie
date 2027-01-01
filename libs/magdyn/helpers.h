@@ -50,7 +50,7 @@ void rotate_spin_incommensurate(t_vec& spin_vec,
 	const t_vec& sc_vec, const t_vec& ordering, const t_vec& rotaxis,
 	t_real eps = std::numeric_limits<t_real>::epsilon())
 {
-	const t_real sc_angle = t_real(2) * tl2::pi<t_real> *
+	const t_real sc_angle = tl2::twopi<t_real> *
 		tl2::inner<t_vec>(ordering, sc_vec);
 
 	if(!tl2::equals_0<t_real>(sc_angle, t_real(eps)))

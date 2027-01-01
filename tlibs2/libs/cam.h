@@ -259,10 +259,10 @@ public:
 		m_theta = dtheta + m_theta_saved;
 
 		// wrap around phi angle
-		m_phi = tl2::mod_pos<t_real>(m_phi, t_real(2)*tl2::pi<t_real>);
+		m_phi = tl2::mod_pos<t_real>(m_phi, tl2::twopi<t_real>);
 
 		// wrap around theta angle
-		m_theta = tl2::mod_posneg<t_real>(m_theta, t_real(2)*tl2::pi<t_real>);
+		m_theta = tl2::mod_posneg<t_real>(m_theta, tl2::twopi<t_real>);
 
 		// restrict theta angle
 		if(restrict_theta)

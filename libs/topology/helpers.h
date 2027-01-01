@@ -246,9 +246,8 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 	using MagneticSite = typename t_magdyn::MagneticSite;
 
 	constexpr const t_cplx imag(0., 1.);
-	constexpr const t_real twopi = t_real(2) * tl2::pi<t_real>;
 
-	return [magdyn, perm, imag, twopi, use_site_phases, ord_sign](const t_vec_real& Q, bool commutator)
+	return [magdyn, perm, imag, use_site_phases, ord_sign](const t_vec_real& Q, bool commutator)
 		-> std::tuple<t_mat, typename t_magdyn::SofQE>
 	{
 		typename t_magdyn::SofQE S;
@@ -273,7 +272,7 @@ requires tl2::is_mat<t_mat> && tl2::is_vec<t_vec> && tl2::is_vec<t_vec_real>
 			for(std::size_t site_idx = 0; site_idx < N; ++site_idx)
 			{
 				const MagneticSite& s = magdyn->GetMagneticSite(site_idx);
-				site_phases[site_idx] = std::exp(-phase_sign * imag * twopi *
+				site_phases[site_idx] = std::exp(-phase_sign * imag * tl2::twopi<t_real> *
 					tl2::inner<t_vec_real>(s.pos_calc, Q));
 			}
 		}

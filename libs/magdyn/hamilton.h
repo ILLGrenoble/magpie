@@ -70,7 +70,7 @@ MAGDYN_INST::t_mat33 MAGDYN_INST::CalcRealJ(const MAGDYN_TYPE::ExchangeTerm& ter
 	if(IsIncommensurate())
 	{
 		const t_real rot_UC_angle =
-			s_twopi * tl2::inner<t_vec3_real>(*m_ordering, term.dist_calc);
+			tl2::twopi<t_real> * tl2::inner<t_vec3_real>(*m_ordering, term.dist_calc);
 
 		if(!tl2::equals_0<t_real>(rot_UC_angle, m_eps))
 		{
@@ -189,7 +189,7 @@ MAGDYN_INST::CalcReciprocalJs(const t_vec3_real& Qvec) const
 
 		// get J in reciprocal space by fourier trafo
 		// equations (14), (12), (11), and (52) from (Toth 2015)
-		const t_mat33 J_fourier = term.J_real * std::exp(m_phase_sign * s_imag * s_twopi *
+		const t_mat33 J_fourier = term.J_real * std::exp(m_phase_sign * s_imag * tl2::twopi<t_real> *
 			tl2::inner<t_vec3_real>(term.dist_calc, Qvec));
 
 		// symmetry: equation (15) from (Toth 2015)
@@ -380,8 +380,8 @@ t_mat MAGDYN_INST::CalcHamiltonianDiff(const t_vec3_real& Qvec, const t_vec3_rea
 		}
 
 		// equations (14), (12), (11), and (52) from (Toth 2015)
-		t_mat33 dJ_fourier = term.J_real * std::exp(m_phase_sign * s_imag * s_twopi * dist_phase);
-		dJ_fourier *= m_phase_sign * s_imag * s_twopi * tl2::inner<t_vec3_real>(dist_calc, dQ);
+		t_mat33 dJ_fourier = term.J_real * std::exp(m_phase_sign * s_imag * tl2::twopi<t_real> * dist_phase);
+		dJ_fourier *= m_phase_sign * s_imag * tl2::twopi<t_real> * tl2::inner<t_vec3_real>(dist_calc, dQ);
 		t_mat33 dJh_fourier = tl2::herm(dJ_fourier);
 
 		// get the pre-calculated u and v vectors for the commensurate case

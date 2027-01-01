@@ -697,7 +697,7 @@ public:
 		vec1_invA /= tl2::norm<t_vec>(vec1_invA);
 		vec2_invA /= tl2::norm<t_vec>(vec2_invA);
 
-		t_mat B_inv = tl2::trans(m_crystA) / (t_real(2)*tl2::pi<t_real>);
+		t_mat B_inv = tl2::trans(m_crystA) / tl2::twopi<t_real>;
 		m_vec2_rlu = B_inv * vec2_invA;
 		m_vec2_rlu /= tl2::norm<t_vec>(m_vec2_rlu);
 
@@ -853,7 +853,7 @@ public:
 	std::pair<t_vec, t_vec> GetBZCutQ(t_real pos_x, t_real pos_y) const
 	{
 		t_vec QinvA = GetCutPlane() * tl2::create<t_vec>({ pos_x, pos_y, m_d_invA });
-		t_mat B_inv = tl2::trans(GetCrystalA()) / (t_real(2)*tl2::pi<t_real>);
+		t_mat B_inv = tl2::trans(GetCrystalA()) / tl2::twopi<t_real>;
 		//auto [B_inv, ok] = tl2::inv(GetCrystalB());
 		t_vec Qrlu = B_inv * QinvA;
 
@@ -975,7 +975,7 @@ public:
 			ostr << "\n# A matrix:\n";
 			ostr << "# The columns of the A matrix are the real basis vectors.\n";
 			A = tl2::trans(A);
-			A *= t_real(2) * tl2::pi<t_real>;
+			A *= tl2::twopi<t_real>;
 
 			for(std::size_t i = 0; i < A.size1(); ++i)
 			{
@@ -1053,7 +1053,7 @@ public:
 	std::string PrintJSON(int prec = 6, bool print_block = true) const
 	{
 		const t_mat& B = GetCrystalB(false);
-		t_mat B_inv = tl2::trans(m_crystA / (t_real(2)*tl2::pi<t_real>));
+		t_mat B_inv = tl2::trans(m_crystA / tl2::twopi<t_real>);
 		const t_mat& Bortho = GetCrystalB(true);
 		t_mat BorthoT = tl2::trans(Bortho);
 
@@ -1221,7 +1221,7 @@ public:
 
 		const t_mat& Bortho = GetCrystalB(true);
 		t_mat BorthoT = tl2::trans(Bortho);
-		t_mat B_inv = tl2::trans(m_crystA / (t_real(2)*tl2::pi<t_real>));
+		t_mat B_inv = tl2::trans(m_crystA / tl2::twopi<t_real>);
 		const t_mat& cut_plane = GetCutPlane(false);
 
 		std::ostringstream ostr;

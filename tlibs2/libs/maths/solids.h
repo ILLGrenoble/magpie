@@ -397,7 +397,7 @@ requires is_vec<t_vec>
 	// vertices
 	for(std::size_t pt = 0; pt < num_points; ++pt)
 	{
-		const t_real phi = t_real(pt)/t_real(num_points) * t_real(2)*pi<t_real>;
+		const t_real phi = t_real(pt)/t_real(num_points) * twopi<t_real>;
 		const t_real c = std::cos(phi);
 		const t_real s = std::sin(phi);
 
@@ -453,7 +453,7 @@ requires is_vec<t_vec>
 
 	for(std::size_t pt = 0; pt < num_points; ++pt)
 	{
-		const t_real phi = t_real(pt)/t_real(num_points) * t_real(2)*pi<t_real>;
+		const t_real phi = t_real(pt)/t_real(num_points) * twopi<t_real>;
 		const t_real c = std::cos(phi);
 		const t_real s = std::sin(phi);
 
@@ -540,7 +540,7 @@ requires is_vec<t_vec>
 	for(std::size_t pt = 0; pt < num_points; ++pt)
 	{
 		const t_real u = t_real(pt)/t_real(num_points);
-		const t_real phi = u * t_real(2)*pi<t_real>;
+		const t_real phi = u * twopi<t_real>;
 		const t_real c = std::cos(phi);
 		const t_real s = std::sin(phi);
 
