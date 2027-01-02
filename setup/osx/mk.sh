@@ -284,7 +284,7 @@ if [ $create_appdir -ne 0 ]; then
 	# scripting interface
 	cp -v build/tools_py/magdyn/*.py     "${APPDIRNAME}/Contents/py"
 	cp -v build/tools_py/magdyn/*.so     "${APPDIRNAME}/Contents/py"
-	cp -v build/tools_py/magdyn/*.dylin  "${APPDIRNAME}/Contents/py"
+	cp -v build/tools_py/magdyn/*.dylib  "${APPDIRNAME}/Contents/py"
 
 	# local libraries
 	for (( libidx=0; libidx<${#LOCAL_LIBS[@]}; ++libidx )); do
